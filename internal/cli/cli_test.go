@@ -3,13 +3,11 @@ package cli
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/Joaopedroaquino/yamabiko/internal/tape"
 	"github.com/Joaopedroaquino/yamabiko/internal/teahouse"
 )
 
@@ -57,14 +55,16 @@ func TestTheExitCodeSaysWhatHappened(t *testing.T) {
 		code int
 		args []string
 	}{
-		"a good call":     {0, []string{"call", "search_menu", "--", tea}},
-		"a tool fails":    {1, []string{"call", "smash_cups", "--", tea}},
-		"no such tool":    {1, []string{"call", "nothing", "--", tea}},
-		"no such server":  {2, []string{"call", "a", "--", "this-does-not-exist"}},
-		"not JSON":        {2, []string{"call", "a", "{", "--", tea}},
-		"no server":       {2, []string{"look"}},
-		"no such option":  {2, []string{"look", "--fast", "--", tea}},
-		"no such command": {2, []string{"dance"}},
+		"a good call":        {0, []string{"call", "search_menu", "--", tea}},
+		"a tool fails":       {1, []string{"call", "smash_cups", "--", tea}},
+		"options at the end": {0, []string{"call", "search_menu", `{"kind":"green"}`, "--protocol", "2025-11-25", "--", tea}},
+		"help":               {0, []string{"look", "--help"}},
+		"no such tool":       {1, []string{"call", "nothing", "--", tea}},
+		"no such server":     {2, []string{"call", "a", "--", "this-does-not-exist"}},
+		"not JSON":           {2, []string{"call", "a", "{", "--", tea}},
+		"no server":          {2, []string{"look"}},
+		"no such option":     {2, []string{"look", "--fast", "--", tea}},
+		"no such command":    {2, []string{"dance"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if code, _, err := run(t, c.args...); code != c.code || (code == 2 && err == "") {
@@ -125,23 +125,15 @@ func TestATapeOfAnotherClientBecomesAServerAndATest(t *testing.T) {
 func TestATapeWrittenByHandIsAServer(t *testing.T) {
 	me := self(t)
 	path := filepath.Join(t.TempDir(), "mine.jsonl")
-	f, err := os.Create(path)
+	err := os.WriteFile(path, []byte(`{"yamabiko":1,"name":"mine"}
+{"from":"client","msg":{"id":1,"method":"tools/list"}}
+{"from":"server","msg":{"id":1,"result":{"tools":[{"name":"fly","inputSchema":{"type":"object"}}]}}}
+{"from":"client","msg":{"id":2,"method":"tools/call","params":{"name":"fly"}}}
+{"from":"server","msg":{"id":2,"error":{"code":-32000,"message":"no wings"}}}
+`), 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}
-	line := func(from tape.Voice, answers int, n int, msg string) tape.Entry {
-		return tape.Entry{N: n, From: from, Answers: answers, Msg: json.RawMessage(msg)}
-	}
-	err = tape.Write(f, tape.Header{Yamabiko: 1, Name: "mine"}, []tape.Entry{
-		line("client", 0, 1, `{"id":1,"method":"tools/list"}`),
-		line("server", 1, 2, `{"id":1,"result":{"tools":[{"name":"fly","inputSchema":{"type":"object"}}]}}`),
-		line("client", 0, 3, `{"id":2,"method":"tools/call","params":{"name":"fly"}}`),
-		line("server", 3, 4, `{"id":2,"error":{"code":-32000,"message":"no wings"}}`),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	_ = f.Close()
 	if code, out, _ := run(t, "look", "--", me, "echo", path); code != 0 || !strings.Contains(out, "fly") {
 		t.Errorf("it exits with %d: %s", code, out)
 	}

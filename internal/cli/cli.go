@@ -37,14 +37,14 @@ const (
 const usage = `yamabiko shows what an MCP client and a server say to each other.
 
   yamabiko look   -- <server>                 what the server has
-  yamabiko call   <tool> ['{"json"}'] -- <server>   call a tool
+  yamabiko call   <tool> [json] -- <server>   call a tool
   yamabiko listen -- <server>                 stand between a client and a server, and write a tape
   yamabiko echo   <tape>                      be a server that says again what the tape heard
   yamabiko check  <tape> -- <server>          ask the same questions, and compare the answers
 
 <server> is a command, such as "npx my-server", or an address, such as https://example.com/mcp.
 
-Options go before the rest:
+Options go before the two dashes:
 
   --json              for a program to read                         look, check
   --tape FILE         also write a tape                             look, call; for listen, where to write it
@@ -138,11 +138,21 @@ func (c *command) run(ctx context.Context, args []string) (int, error) {
 	f.StringVar(&c.protocol, "protocol", "", "")
 	f.BoolVar(&c.shape, "shape", false, "")
 	f.Var(&c.ignore, "ignore", "")
-	if err := f.Parse(rest); err != nil {
-		return failed, fmt.Errorf("%w. %w", err, errUsage)
+	// The options can go before or after the rest. The package flag stops at the first word.
+	for {
+		err := f.Parse(rest)
+		if errors.Is(err, flag.ErrHelp) {
+			_, _ = fmt.Fprint(c.Out, usage)
+			return fine, nil
+		}
+		if err != nil {
+			return failed, fmt.Errorf("%w. %w", err, errUsage)
+		}
+		if f.NArg() == 0 {
+			return do(ctx)
+		}
+		c.args, rest = append(c.args, f.Arg(0)), f.Args()[1:]
 	}
-	c.args = f.Args()
-	return do(ctx)
 }
 
 // connect talks to the server after the two dashes.

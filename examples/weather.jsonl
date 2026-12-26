@@ -1,0 +1,7 @@
+{"yamabiko":1,"name":"weather"}
+{"from":"client","msg":{"id":1,"method":"tools/list"}}
+{"from":"server","msg":{"id":1,"result":{"tools":[{"name":"forecast","description":"The weather of tomorrow","inputSchema":{"type":"object","properties":{"city":{"type":"string"}}}}]}}}
+{"from":"client","msg":{"id":2,"method":"tools/call","params":{"name":"forecast","arguments":{"city":"Kyoto"}}}}
+{"from":"server","msg":{"id":2,"result":{"content":[{"type":"text","text":"Rain"}]}}}
+{"from":"client","msg":{"id":3,"method":"tools/call","params":{"name":"forecast","arguments":{"city":"Atlantis"}}}}
+{"from":"server","msg":{"id":3,"result":{"isError":true,"content":[{"type":"text","text":"There is no such city"}]}}}

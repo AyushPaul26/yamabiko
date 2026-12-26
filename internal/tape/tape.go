@@ -231,12 +231,14 @@ var ErrNotATape = errors.New("this is not a tape")
 type Reader struct {
 	in     *bufio.Reader
 	part   []byte // the start of a line that is not complete yet
+	last   int
+	asked  map[string]int // who asked and the id, to the N of the request
 	Header Header
 }
 
 // NewReader reads the header.
 func NewReader(r io.Reader) (*Reader, error) {
-	t := &Reader{in: bufio.NewReader(r)}
+	t := &Reader{in: bufio.NewReader(r), asked: map[string]int{}}
 	line, err := t.line()
 	if err != nil {
 		return nil, ErrNotATape
@@ -258,9 +260,24 @@ func (t *Reader) Next() (Entry, error) {
 		return e, err
 	}
 	if err := json.Unmarshal(line, &e); err != nil {
-		return e, fmt.Errorf("the tape is broken after the entry %d: %w", e.N, err)
+		return e, fmt.Errorf("the tape is broken after the entry %d: %w", t.last, err)
 	}
+	t.fill(&e)
 	return e, nil
+}
+
+// fill writes what a person leaves out of a tape made by hand: the number, and which question it answers.
+func (t *Reader) fill(e *Entry) {
+	if e.N == 0 {
+		e.N = t.last + 1
+	}
+	t.last = e.N
+	switch m := e.Parse(); {
+	case m.IsRequest():
+		t.asked[string(e.From)+string(m.ID)] = e.N
+	case m.IsAnswer() && e.Answers == 0:
+		e.Answers = t.asked[string(other(e.From))+string(m.ID)]
+	}
 }
 
 func (t *Reader) line() ([]byte, error) {
