@@ -124,10 +124,6 @@ func (f *File) Put(was string, n Named) error {
 	case (n.Command == "") == (n.URL == ""):
 		return errors.New("a server needs a command or an address, and not both")
 	}
-	n.Type = ""
-	if n.URL != "" {
-		n.Type = "http" // Claude Code asks for it
-	}
 	if was != "" {
 		f.servers.rename(was, n.Name)
 	}
@@ -136,6 +132,17 @@ func (f *File) Put(was string, n Named) error {
 		if err := json.Unmarshal(old, &entry); err != nil {
 			return err
 		}
+	}
+	// Each program wants another type, so the one that is there stays while it is true.
+	var had Server
+	if len(entry.names) > 0 {
+		_ = json.Unmarshal(f.servers.values[n.Name], &had)
+	}
+	switch n.Type = had.Type; {
+	case n.URL != "" && had.URL == "":
+		n.Type = "http" // Claude Code asks for it
+	case n.URL == "" && had.URL != "":
+		n.Type = ""
 	}
 	b, err := plain(n.Server)
 	if err != nil {

@@ -97,3 +97,27 @@ func TestVariablesAreFilledAndTheMissingOnesNamed(t *testing.T) {
 		t.Errorf("missing %v, and the first one is now %+v", missing, s)
 	}
 }
+
+func TestTheTypeOfAServerStaysWhileItIsTrue(t *testing.T) {
+	for was, c := range map[string]struct {
+		to   Server
+		want string
+	}{
+		`{"type":"stdio","command":"a"}`:       {Server{Command: "b"}, "stdio"},
+		`{"type":"sse","url":"https://a"}`:     {Server{URL: "https://b"}, "sse"},
+		`{"url":"https://a"}`:                  {Server{URL: "https://b"}, ""},
+		`{"type":"stdio","command":"a","x":1}`: {Server{URL: "https://b"}, "http"},
+		`{"type":"http","url":"https://a"}`:    {Server{Command: "b"}, ""},
+	} {
+		f, err := Read(file(t, `{"mcpServers":{"a":`+was+`}}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := f.Put("a", Named{Name: "a", Server: c.to}); err != nil {
+			t.Fatal(err)
+		}
+		if s, _ := f.Server("a"); s.Type != c.want {
+			t.Errorf("%s has now the type %q", was, s.Type)
+		}
+	}
+}
