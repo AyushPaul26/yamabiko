@@ -35,7 +35,7 @@ cd app && npm run build && npx playwright test -g secret   # one test of the app
 | `app/src/renderer/schema.ts`         | From a JSON Schema to a form. It only calculates             |
 | `app/src/json.ts`                    | Reads and writes JSON, and keeps long integers exact         |
 | `app/src/types.ts`                   | What the app and the engine say to each other                |
-| `tools/brand`                        | Draws the logo and the icons                                 |
+| `tools/brand`, `tools/film`          | Draws the logo and the icons, and makes the film             |
 
 Only `wire` and `client` know the MCP library, and `golangci-lint` refuses it anywhere else. [docs/architecture.md](docs/architecture.md) says why it is like this.
 

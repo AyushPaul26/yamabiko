@@ -26,6 +26,7 @@ Below 100 pixels, use the icon.
 | `app.svg`                                     | The icon of the app, with the space that macOS wants |
 | `social.svg`, `social.png`                    | The card that appears when someone shares a link |
 | `call-*.png`, `ask-*.png`, `tape-*.png`       | The app, light and dark                          |
+| `film-*.gif`                                  | The app at work, in the README                   |
 
 They live in [`docs/assets`](assets). Don't stretch the creature, change its colours or close its mouth.
 
@@ -42,7 +43,7 @@ The app has more, in [`styles.css`](../app/src/renderer/styles.css), and each on
 
 ## Images
 
-The pictures are the real app, with a real server. Never edit them by hand:
+The pictures and the film are the real app, with a real server. Never edit them by hand:
 
 ```bash
 make images
