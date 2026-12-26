@@ -14,6 +14,7 @@ A server in a project is a command, and to connect to it is to run it, as you. *
 - **Nothing leaves your computer**, except what you send to a server. No account, no telemetry, no look for updates.
 - **A server cannot run code in the window.** What it answers is shown as text or as an image. The page has no access to Node or to the network, and a link only opens in your browser if it is `http` or `https`.
 - **The page never gets a secret back.** The values of `${NAME}` are encrypted with a key from the keychain of the system. When there is none, Yamabiko refuses to keep them. The page only sees the names.
+- **A header is only for its server.** If the server sends the request to another one, the headers that you gave do not go along.
 - **Logins are forgotten** when the connection ends.
 - **`~/.claude.json` is only read.** Other projects are written when you change a server, and what Yamabiko does not know in them stays as it was.
 
@@ -27,7 +28,7 @@ A tape is written so that only you can read it. Before you share one, know what 
 
 - **Every message, complete.** Arguments, answers, and the log of the server. If there is a password in them, it is in the tape.
 - **The command that started a local server**, without its arguments and its environment.
-- **Not the secrets of HTTP.** Only headers that are known to be harmless are written, so `Authorization` and cookies are left out. An address loses its query.
+- **Not the secrets of HTTP.** Only headers that are known to be harmless are written, so `Authorization` and cookies are left out. An address loses its query, but keeps its path: a key that is a part of the path is in the tape.
 
 `yamabiko listen` keeps its tapes in `~/.yamabiko/tapes`, and never deletes them. That is for you to do.
 

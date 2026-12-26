@@ -105,6 +105,7 @@ Um servidor que ainda não existe é uma fita escrita à mão. [Esta](examples/w
 - **Uma fita tem o que foi dito.** Se uma ferramenta responde com uma senha, ela está na fita. Leia antes de compartilhar. O [SECURITY.md](SECURITY.md) diz o que fica de fora.
 - **O `check` pergunta de novo de verdade.** Uma ferramenta que envia um e-mail envia outro.
 - **O `echo` só sabe o que ouviu.** Para outra pergunta, ele avisa.
+- **Ele não fala o transporte SSE antigo.** Só stdio e Streamable HTTP.
 - **Um login dura o tempo da conexão.** Nada dele vai para o disco.
 - **Não há um modelo dentro.** Ele mostra o que o seu servidor faz, e não quão bem um modelo o usa. O [MCPJam](https://github.com/MCPJam/inspector) faz isso.
 

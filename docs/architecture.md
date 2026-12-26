@@ -70,5 +70,6 @@ By hand, only `from` and `msg` are needed. The rest is found when it is read.
 - **A login while a client waits.** A person needs more time than most clients give. The client gives up, the login goes on, and the next try works.
 - **Many clients at one address** go to the same tape, one after the other. The answers find their questions, but nothing says which client asked.
 - **Answers that change every time.** A time or an id makes `check` say "different". `--ignore` and `--shape` help, and somebody has to choose them.
+- **Numbers in JavaScript.** Integers of any size stay exact in the app. A decimal with more than 17 digits is shown shorter, and `1.0` is shown as `1`. The tape has them as they were.
 - **A tape is in memory while it is open.** One with hundreds of megabytes will be slow.
 - **Servers that remember.** `check` asks in the same order, but the server may not start from the same place.

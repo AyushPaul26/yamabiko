@@ -105,6 +105,7 @@ A server that does not exist yet is a tape that you write by hand. [This one](ex
 - **A tape has what was said.** If a tool answers with a password, it is in the tape. Read it before you share it. [SECURITY.md](SECURITY.md) says what is left out.
 - **`check` asks again for real.** A tool that sends an e-mail sends it again.
 - **`echo` only knows what it heard.** To another question, it says so.
+- **It does not speak the old SSE transport.** Only stdio and Streamable HTTP.
 - **A login lasts as long as the connection.** Nothing about it is written to the disk.
 - **There is no model in it.** It shows what your server does, and not how well a model uses it. [MCPJam](https://github.com/MCPJam/inspector) does that.
 
