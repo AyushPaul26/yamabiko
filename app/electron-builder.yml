@@ -1,0 +1,11 @@
+appId: io.github.joaopedroaquino.yamabiko
+productName: Yamabiko
+directories: { output: release }
+files: [dist/**, package.json, "!node_modules"]
+icon: icon.png
+extraResources:
+  - { from: ../bin, to: bin, filter: ["yamabiko*"] }
+mac: { category: public.app-category.developer-tools, target: [dmg, zip], identity: "-", hardenedRuntime: false } # signed by nobody, so macOS asks the person once
+linux: { category: Development, target: [AppImage] }
+win: { target: [nsis] }
+artifactName: "Yamabiko-${version}-${os}-${arch}.${ext}"
