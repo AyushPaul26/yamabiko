@@ -98,3 +98,26 @@ func TestALoginHappensInTheBrowserAndIsNotInTheTape(t *testing.T) {
 		t.Error("the steps of the login are not in the tape")
 	}
 }
+
+func TestAPageThatIsNotTheLoginIsIgnored(t *testing.T) {
+	get := func(query string) int {
+		req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+back+"/callback?"+query, nil)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return 0
+		}
+		_ = res.Body.Close()
+		return res.StatusCode
+	}
+	result, err := wait(t.Context(), "mine", func() {
+		go func() {
+			if code := get("code=bad&state=other"); code != http.StatusBadRequest {
+				t.Errorf("for another state it says %d", code)
+			}
+			get("code=good&state=mine")
+		}()
+	})
+	if err != nil || result.Code != "good" {
+		t.Errorf("the login has %+v, %v", result, err)
+	}
+}

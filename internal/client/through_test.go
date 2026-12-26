@@ -39,7 +39,7 @@ func TestSomebodyElsesClientDoesNotSeeTheLogin(t *testing.T) {
 	web := guarded(t)
 	record := tape.NewRecorder("guarded", nil)
 	var pages atomic.Int32
-	through, err := Through(t.Context(), nil, record, func(address string) {
+	through, err := Through(t.Context(), web.URL, nil, record, func(address string) {
 		pages.Add(1)
 		go func() { // the browser of the person
 			req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, address, nil)
@@ -72,7 +72,7 @@ func TestSomebodyElsesClientDoesNotSeeTheLogin(t *testing.T) {
 
 func TestAClientWithItsOwnLoginKeepsIt(t *testing.T) {
 	web := guarded(t)
-	through, err := Through(t.Context(), nil, tape.NewRecorder("guarded", nil), func(string) { t.Error("it opened a page") })
+	through, err := Through(t.Context(), web.URL, nil, tape.NewRecorder("guarded", nil), func(string) { t.Error("it opened a page") })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func TestAClientWithItsOwnLoginKeepsIt(t *testing.T) {
 func TestALoginThatFailsSaysWhy(t *testing.T) {
 	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusUnauthorized) }))
 	defer web.Close()
-	through, err := Through(t.Context(), nil, tape.NewRecorder("closed", nil), func(string) {})
+	through, err := Through(t.Context(), web.URL, nil, tape.NewRecorder("closed", nil), func(string) {})
 	if err != nil {
 		t.Fatal(err)
 	}

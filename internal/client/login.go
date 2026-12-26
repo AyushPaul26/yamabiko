@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/auth"
@@ -36,14 +37,19 @@ func login(record *tape.Recorder, browse func(string)) (auth.OAuthHandler, error
 			TokenEndpointAuthMethod: "none",
 		}},
 		AuthorizationCodeFetcher: func(ctx context.Context, args *auth.AuthorizationArgs) (*auth.AuthorizationResult, error) {
-			return wait(ctx, func() { browse(args.URL) })
+			page, err := url.Parse(args.URL)
+			if err != nil {
+				return nil, err
+			}
+			return wait(ctx, page.Query().Get("state"), func() { browse(args.URL) })
 		},
 		Client: &http.Client{Timeout: 30 * time.Second, Transport: &wire.HTTP{Tape: record, Private: true}},
 	})
 }
 
-// wait opens a page, and waits until the browser comes back with a code.
-func wait(ctx context.Context, open func()) (*auth.AuthorizationResult, error) {
+// wait opens a page, and waits until the browser comes back with a code. Any page can send the browser
+// here, so only the one that knows the state counts.
+func wait(ctx context.Context, state string, open func()) (*auth.AuthorizationResult, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", back)
@@ -58,6 +64,10 @@ func wait(ctx context.Context, open func()) (*auth.AuthorizationResult, error) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /callback", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
+		if q.Get("state") != state {
+			http.Error(w, "This is not the login that Yamabiko waits for.", http.StatusBadRequest)
+			return
+		}
 		s := said{result: &auth.AuthorizationResult{Code: q.Get("code"), State: q.Get("state"), Iss: q.Get("iss")}}
 		if q.Get("code") == "" {
 			s = said{err: errors.New("the login was refused: " + q.Get("error"))}

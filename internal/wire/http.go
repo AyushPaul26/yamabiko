@@ -18,8 +18,10 @@ var harmless = []string{
 // HTTP records what goes through an HTTP client.
 type HTTP struct {
 	Tape *tape.Recorder
-	// Headers go with every request, and never to the tape.
+	// Headers go with every request to Home, and never to the tape. A redirect can lead to somebody else,
+	// and they are not for them.
 	Headers map[string]string
+	Home    string // such as https://example.com
 	// Private keeps the bodies out. It is for a login, where they are secrets.
 	Private bool
 	Next    http.RoundTripper
@@ -32,8 +34,10 @@ func (h *HTTP) RoundTrip(req *http.Request) (*http.Response, error) {
 		next = http.DefaultTransport
 	}
 	req = req.Clone(req.Context())
-	for name, value := range h.Headers {
-		req.Header.Set(name, value)
+	if req.URL.Scheme+"://"+req.URL.Host == h.Home {
+		for name, value := range h.Headers {
+			req.Header.Set(name, value)
+		}
 	}
 	asked := tape.Entry{From: tape.Client}
 	if req.Body != nil {

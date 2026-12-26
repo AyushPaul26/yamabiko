@@ -3,9 +3,11 @@ package client
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 
@@ -18,10 +20,14 @@ import (
 // Through is the way to a server for a client that somebody else wrote. It writes the tape, adds the
 // headers, and logs in when the server asks. The client could not do that: a login is for the address of
 // the server, and the client has another one. A client that brings its own login keeps it.
-func Through(ctx context.Context, headers map[string]string, record *tape.Recorder, browse func(string)) (http.RoundTripper, error) {
+func Through(ctx context.Context, address string, headers map[string]string, record *tape.Recorder, browse func(string)) (http.RoundTripper, error) {
+	u, err := url.Parse(address)
+	if err != nil {
+		return nil, errors.New("this is not an address")
+	}
 	plain := http.DefaultTransport.(*http.Transport).Clone()
 	plain.DisableCompression = true
-	next := &wire.HTTP{Tape: record, Headers: headers, Next: plain}
+	next := &wire.HTTP{Tape: record, Headers: headers, Home: u.Scheme + "://" + u.Host, Next: plain}
 	if browse == nil || hasLogin(headers) {
 		return next, nil
 	}

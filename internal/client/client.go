@@ -136,7 +136,7 @@ func (t Target) transport(record *tape.Recorder, o Options) (mcp.Transport, erro
 	}
 	h := &mcp.StreamableClientTransport{
 		Endpoint:   t.URL,
-		HTTPClient: &http.Client{Transport: &wire.HTTP{Tape: record, Headers: t.Headers}},
+		HTTPClient: &http.Client{Transport: &wire.HTTP{Tape: record, Headers: t.Headers, Home: u.Scheme + "://" + u.Host}},
 	}
 	if o.Browse != nil && !hasLogin(t.Headers) {
 		if h.OAuthHandler, err = login(record, o.Browse); err != nil {

@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -16,7 +17,8 @@ import (
 func inFront(t *testing.T, address string) (*Web, *tape.Recorder) {
 	t.Helper()
 	record := tape.NewRecorder("web", nil)
-	through := &wire.HTTP{Tape: record, Headers: map[string]string{"X-Key": "secret"}}
+	u, _ := url.Parse(address)
+	through := &wire.HTTP{Tape: record, Headers: map[string]string{"X-Key": "secret"}, Home: u.Scheme + "://" + u.Host}
 	w, err := InFront(t.Context(), "127.0.0.1:0", address, through, record)
 	if err != nil {
 		t.Fatal(err)
@@ -144,7 +146,7 @@ func TestOnlyThisComputerComesIn(t *testing.T) {
 	server := httptest.NewServer(http.NotFoundHandler())
 	defer server.Close()
 	w, record := inFront(t, server.URL+"/mcp")
-	for _, headers := range []map[string]string{{"Origin": "https://evil.example"}, {"Origin": "null"}, {"Host": "evil.example"}} {
+	for _, headers := range []map[string]string{{"Origin": "https://evil.example"}, {"Origin": "null"}, {"Host": "evil.example"}, {"Sec-Fetch-Site": "cross-site"}} {
 		if res, _ := send(t, "POST", w.Address, "{}", headers); res.StatusCode != http.StatusForbidden {
 			t.Errorf("with %v it says %s", headers, res.Status)
 		}

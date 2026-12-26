@@ -58,7 +58,7 @@ func (e *Engine) Listen(path, name string) (Listened, error) {
 		cancel()
 		return errors.Join(err, file.Close(), os.Remove(file.Name()))
 	}
-	through, err := client.Through(ctx, server.Headers, record, func(url string) { e.emit("browse", browseEvent{url}) })
+	through, err := client.Through(ctx, server.URL, server.Headers, record, func(url string) { e.emit("browse", browseEvent{url}) })
 	if err != nil {
 		return Listened{}, undo(err)
 	}

@@ -83,12 +83,14 @@ func (w *Web) Close() {
 }
 
 // onlyFromHere refuses a page of the internet that tries to use the browser of the person. Yamabiko may
-// add a password on the way, so whoever gets in could do what the person can.
+// add a password on the way, so whoever gets in could do what the person can. A page that asks for an image
+// has no Origin, but the browser still says that it comes from another site.
 func onlyFromHere(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := r.Header.Get("Origin")
 		from, err := url.Parse(origin)
-		if !isHere(nameIn(r.Host)) || (origin != "" && (err != nil || !isHere(from.Hostname()))) {
+		if !isHere(nameIn(r.Host)) || (origin != "" && (err != nil || !isHere(from.Hostname()))) ||
+			r.Header.Get("Sec-Fetch-Site") == "cross-site" {
 			http.Error(w, "yamabiko only listens to this computer", http.StatusForbidden)
 			return
 		}

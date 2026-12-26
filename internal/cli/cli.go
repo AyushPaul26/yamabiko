@@ -351,7 +351,7 @@ func (c *command) listen(ctx context.Context) (int, error) {
 	if !isAddress(c.server) {
 		return listen.Between(ctx, c.server, c.Streams, record)
 	}
-	through, err := client.Through(ctx, headers, record, c.browse)
+	through, err := client.Through(ctx, c.server[0], headers, record, c.browse)
 	if err != nil {
 		return failed, err
 	}

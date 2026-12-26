@@ -219,3 +219,18 @@ func TestOverHTTPARefusalIsClear(t *testing.T) {
 		t.Errorf("it says %v", err)
 	}
 }
+
+func TestAHeaderIsOnlyForTheServerThatItIsFor(t *testing.T) {
+	var heard []string
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		heard = append(heard, r.Header.Get("X-Key")+r.Header.Get("Authorization"))
+		w.WriteHeader(http.StatusTeapot)
+	}))
+	defer other.Close()
+	server := httptest.NewServer(http.RedirectHandler(other.URL, http.StatusTemporaryRedirect))
+	defer server.Close()
+	_, err := Connect(t.Context(), Target{URL: server.URL + "/mcp", Headers: map[string]string{"X-Key": "secret", "Authorization": "Bearer secret"}}, Options{})
+	if err == nil || strings.Contains(strings.Join(heard, ""), "secret") {
+		t.Errorf("the other server heard %q, and the error is %v", heard, err)
+	}
+}
