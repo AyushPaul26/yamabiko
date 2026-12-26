@@ -18,18 +18,34 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/call-dark.png">
-    <img alt="The app: servers on the left, the tools of one of them, a form made from the schema of a tool, its answer, and every message below" src="docs/assets/call-light.png" width="860">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/tape-dark.png">
+    <img alt="A tape: what a client and a server said to each other, one message open, a tool that failed, and the same questions asked again, with one answer that changed" src="docs/assets/tape-light.png" width="860">
   </picture>
 </p>
 
-A client and a server talk, and you see neither side. When something is wrong, you guess.
+Claude calls your MCP server, and something goes wrong. Was it the model, the client or the server? You see none of them talk, so you guess.
 
-Yamabiko writes down what they say. That is a **tape**: a text file, one message per line, exactly as it was said. The rest follows from it.
+Yamabiko stands in the middle and writes down what they say. Put it before the command of the server, in the configuration of any client:
+
+```json
+{
+  "mcpServers": {
+    "mine": { "command": "yamabiko", "args": ["listen", "--", "npx", "-y", "my-server"] }
+  }
+}
+```
+
+A server with an address works too. This gives you another address, for the client:
+
+```bash
+yamabiko listen -- https://example.com/mcp
+```
+
+The messages go through as they came, and the app shows them while they talk. What is left is a **tape**: a text file, one message per line. The rest follows from it.
 
 - **See it.** Every message, both ways, with the time that it took. Also what a library would hide.
-- **Say it again.** A tape can be a server. Your client works without the real one.
 - **Compare it.** Ask the same questions tomorrow, and see which answers changed. That is a test, and nobody had to write it.
+- **Say it again.** A tape can be a server. Your client works without the real one.
 
 ## Try it
 
@@ -51,31 +67,20 @@ go install github.com/Joaopedroaquino/yamabiko/cmd/yamabiko@latest
 
 ## The app
 
+It is also a client, for when you want to do the talking.
+
 - **A project is a file with `mcpServers`.** Claude Code, Claude Desktop and Cursor already use it, so there is nothing to import. Keep it in your repository, and the team has the same servers.
 - **Each tool becomes a form**, or JSON if you prefer. It says what does not fit the schema, and still lets you send it. A server has to be tested with wrong values too.
+- **Listen to another client** gives you what to paste in it, and opens the tape.
 - **When a server asks something in the middle of a call**, you get the question.
 - **Secrets stay out of the file.** Write `${API_KEY}`, and the value is kept encrypted on your computer.
 - **It speaks MCP 2026-07-28 and the versions before it**, over standard input and output or HTTP, and logs in with OAuth.
 
 `⌘K` goes anywhere. `⌘↵` sends. On Windows and Linux, it is `Ctrl`.
 
-## See what Claude says to your server
-
-Put `yamabiko listen --` before the command of the server, in the configuration of any client:
-
-```json
-{
-  "mcpServers": {
-    "mine": { "command": "yamabiko", "args": ["listen", "--", "npx", "-y", "my-server"] }
-  }
-}
-```
-
-Nobody notices. The bytes go through as they came, and the tape appears in the app while they talk.
-
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/tape-dark.png">
-  <img alt="A tape of another program that talked to the server, and its questions asked again: one the same, none different" src="docs/assets/tape-light.png" width="860">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/call-dark.png">
+  <img alt="The app: servers on the left, the tools of one of them, a form made from the schema of a tool, its answer, and every message below" src="docs/assets/call-light.png" width="860">
 </picture>
 
 ## The command
@@ -83,6 +88,7 @@ Nobody notices. The bytes go through as they came, and the tape appears in the a
 Everything that the app does with a tape, without a window. The server goes after the two dashes. It is a command or an address.
 
 ```bash
+yamabiko listen -- npx -y my-server                                # stand in the middle
 yamabiko look -- npx -y my-server                                  # what it has
 yamabiko call forecast '{"city":"Kyoto"}' --tape kyoto.jsonl -- npx -y my-server
 yamabiko check kyoto.jsonl -- npx -y my-server                     # did an answer change?
@@ -95,7 +101,7 @@ A server that does not exist yet is a tape that you write by hand. [This one](ex
 
 ## What it does not do
 
-- **`listen` only knows servers that are a command.** Not the ones over HTTP, for now.
+- **`listen` for an address is only for this computer.** A client that runs somewhere else, like claude.ai, cannot reach it.
 - **A tape has what was said.** If a tool answers with a password, it is in the tape. Read it before you share it. [SECURITY.md](SECURITY.md) says what is left out.
 - **`check` asks again for real.** A tool that sends an e-mail sends it again.
 - **`echo` only knows what it heard.** To another question, it says so.

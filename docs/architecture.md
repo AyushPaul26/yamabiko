@@ -51,6 +51,10 @@ By hand, only `from` and `msg` are needed. The rest is found when it is read.
 
 **Why the engine speaks over a pipe.** A port on the computer is open to every program and every page in the browser. A pipe has two ends.
 
+**Why `listen` logs in for the client.** With an address, the client talks to `127.0.0.1` and the server is somewhere else. A login belongs to one address, so a client refuses the login of the other. Yamabiko does it instead, and the client never knows that there was one. A client that brings its own login keeps it.
+
+**Why `listen` changes three things around a message.** The name of the host, or the server would refuse it. The compression, which it does not ask for, so that the tape can be read. And a redirect to the same server, which would take the client away. The messages stay as they are.
+
 **Why files, and not a database.** A tape in a file goes in a repository, in an issue, or through `grep`. A project is a file because other programs already have it. There was nothing left for a database to do.
 
 **Why a test is a recording.** People do not write tests for a server that they are still changing. They call it and look. `check` keeps what they saw.
@@ -63,7 +67,8 @@ By hand, only `from` and `msg` are needed. The rest is found when it is read.
 
 ## What is known to be hard
 
-- **`listen` over HTTP.** It has to be a server with an address of its own, and a login is tied to an address. For now, it says that it cannot.
+- **A login while a client waits.** A person needs more time than most clients give. The client gives up, the login goes on, and the next try works.
+- **Many clients at one address** go to the same tape, one after the other. The answers find their questions, but nothing says which client asked.
 - **Answers that change every time.** A time or an id makes `check` say "different". `--ignore` and `--shape` help, and somebody has to choose them.
 - **A tape is in memory while it is open.** One with hundreds of megabytes will be slow.
 - **Servers that remember.** `check` asks in the same order, but the server may not start from the same place.

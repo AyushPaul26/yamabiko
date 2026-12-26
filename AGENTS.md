@@ -43,11 +43,11 @@ Only `wire` and `client` know the MCP library, and `golangci-lint` refuses it an
 These are worth more than any feature. If a change needs to break one, stop and ask in an issue.
 
 1. **An answer comes from the tape, and not from the library.** A field that the library does not know is still shown.
-2. **`listen` does not change a byte**, also of a message that is wrong. If the disk is full, the two still talk.
+2. **`listen` does not change a byte of a message**, also of one that is wrong. If the disk is full, the two still talk.
 3. **A tape has no secret of the connection.** Headers go in only from a list of harmless ones, and an address loses its query.
 4. **A project belongs to the person.** The order, and the fields that Yamabiko does not know, stay as they were. `~/.claude.json` is never written.
 5. **The page never gets the value of a secret**, and only asks for what is in `METHODS`, in `app/src/main/main.ts`.
-6. **Nothing listens on a port**, except a login that waits for the browser. Nothing is sent to anybody but the server.
+6. **Nothing listens on a port unless the person asked**, with a login or with `listen`. Then it is only for this computer, and a page of another site is refused. Nothing is sent to anybody but the server.
 7. **A form helps, and does not forbid.** What does not fit the schema is said, and can be sent.
 8. **An old tape can always be read.** If the format has to change, `tape.Format` goes up and the old one still works.
 

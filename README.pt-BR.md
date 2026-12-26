@@ -18,18 +18,34 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/call-dark.png">
-    <img alt="O app: servidores à esquerda, as ferramentas de um deles, um formulário feito do schema de uma ferramenta, a resposta, e todas as mensagens embaixo" src="docs/assets/call-light.png" width="860">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/tape-dark.png">
+    <img alt="Uma fita: o que um cliente e um servidor disseram um ao outro, uma mensagem aberta, uma ferramenta que falhou, e as mesmas perguntas feitas de novo, com uma resposta que mudou" src="docs/assets/tape-light.png" width="860">
   </picture>
 </p>
 
-Um cliente e um servidor conversam, e você não vê nenhum dos lados. Quando algo dá errado, você adivinha.
+O Claude chama o seu servidor MCP, e algo dá errado. Foi o modelo, o cliente ou o servidor? Você não vê nenhum deles falar, então adivinha.
 
-O Yamabiko anota o que eles dizem. Isso é uma **fita**: um arquivo de texto, uma mensagem por linha, exatamente como foi dita. O resto vem dela.
+O Yamabiko fica no meio e anota o que eles dizem. Ponha-o antes do comando do servidor, na configuração de qualquer cliente:
+
+```json
+{
+  "mcpServers": {
+    "meu": { "command": "yamabiko", "args": ["listen", "--", "npx", "-y", "meu-servidor"] }
+  }
+}
+```
+
+Um servidor com endereço também serve. Isto dá outro endereço, para o cliente:
+
+```bash
+yamabiko listen -- https://example.com/mcp
+```
+
+As mensagens passam como vieram, e o app as mostra enquanto eles conversam. O que fica é uma **fita**: um arquivo de texto, uma mensagem por linha. O resto vem dela.
 
 - **Veja.** Cada mensagem, nos dois sentidos, com o tempo que levou. Também o que uma biblioteca esconderia.
-- **Repita.** Uma fita pode ser um servidor. Seu cliente funciona sem o de verdade.
 - **Compare.** Faça as mesmas perguntas amanhã, e veja quais respostas mudaram. Isso é um teste, e ninguém precisou escrevê-lo.
+- **Repita.** Uma fita pode ser um servidor. Seu cliente funciona sem o de verdade.
 
 ## Experimente
 
@@ -51,31 +67,20 @@ go install github.com/Joaopedroaquino/yamabiko/cmd/yamabiko@latest
 
 ## O app
 
+Ele também é um cliente, para quando quem quer falar é você.
+
 - **Um projeto é um arquivo com `mcpServers`.** O Claude Code, o Claude Desktop e o Cursor já usam esse formato, então não há nada para importar. Guarde no repositório, e o time tem os mesmos servidores.
 - **Cada ferramenta vira um formulário**, ou JSON, se preferir. Ele diz o que não cabe no schema, e ainda deixa enviar. Um servidor também precisa ser testado com valores errados.
+- **Listen to another client** dá o que colar no outro cliente, e abre a fita.
 - **Quando um servidor pergunta algo no meio de uma chamada**, a pergunta chega a você.
 - **Segredos ficam fora do arquivo.** Escreva `${API_KEY}`, e o valor fica cifrado no seu computador.
 - **Fala MCP 2026-07-28 e as versões anteriores**, por entrada e saída padrão ou HTTP, e faz login com OAuth.
 
 `⌘K` vai a qualquer lugar. `⌘↵` envia. No Windows e no Linux, é `Ctrl`.
 
-## Veja o que o Claude diz ao seu servidor
-
-Ponha `yamabiko listen --` antes do comando do servidor, na configuração de qualquer cliente:
-
-```json
-{
-  "mcpServers": {
-    "meu": { "command": "yamabiko", "args": ["listen", "--", "npx", "-y", "meu-servidor"] }
-  }
-}
-```
-
-Ninguém percebe. Os bytes passam como vieram, e a fita aparece no app enquanto eles conversam.
-
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/tape-dark.png">
-  <img alt="A fita de outro programa que falou com o servidor, e as perguntas feitas de novo: uma igual, nenhuma diferente" src="docs/assets/tape-light.png" width="860">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/call-dark.png">
+  <img alt="O app: servidores à esquerda, as ferramentas de um deles, um formulário feito do schema de uma ferramenta, a resposta, e todas as mensagens embaixo" src="docs/assets/call-light.png" width="860">
 </picture>
 
 ## O comando
@@ -83,6 +88,7 @@ Ninguém percebe. Os bytes passam como vieram, e a fita aparece no app enquanto 
 Tudo o que o app faz com uma fita, sem janela. O servidor vai depois dos dois traços. É um comando ou um endereço.
 
 ```bash
+yamabiko listen -- npx -y meu-servidor                             # fique no meio
 yamabiko look -- npx -y meu-servidor                               # o que ele tem
 yamabiko call forecast '{"city":"Kyoto"}' --tape kyoto.jsonl -- npx -y meu-servidor
 yamabiko check kyoto.jsonl -- npx -y meu-servidor                  # alguma resposta mudou?
@@ -95,7 +101,7 @@ Um servidor que ainda não existe é uma fita escrita à mão. [Esta](examples/w
 
 ## O que ele não faz
 
-- **O `listen` só conhece servidores que são um comando.** Os de HTTP, por enquanto, não.
+- **O `listen` para um endereço é só para este computador.** Um cliente que roda em outro lugar, como o claude.ai, não chega a ele.
 - **Uma fita tem o que foi dito.** Se uma ferramenta responde com uma senha, ela está na fita. Leia antes de compartilhar. O [SECURITY.md](SECURITY.md) diz o que fica de fora.
 - **O `check` pergunta de novo de verdade.** Uma ferramenta que envia um e-mail envia outro.
 - **O `echo` só sabe o que ouviu.** Para outra pergunta, ele avisa.

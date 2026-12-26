@@ -10,12 +10,16 @@ A server in a project is a command, and to connect to it is to run it, as you. *
 
 ## What Yamabiko does to stay safe
 
-- **It opens no port.** The app and the engine talk over a pipe. The one exception is a login with OAuth: while it waits for the browser, it listens on `127.0.0.1:47822`.
+- **It opens no port, unless you ask.** The app and the engine talk over a pipe. A login with OAuth listens on `127.0.0.1:47822` while it waits for the browser. `listen` for a server with an address uses `127.0.0.1:47823`, or one of the next ones, until you stop it. Neither can be reached from another computer.
 - **Nothing leaves your computer**, except what you send to a server. No account, no telemetry, no look for updates.
 - **A server cannot run code in the window.** What it answers is shown as text or as an image. The page has no access to Node or to the network, and a link only opens in your browser if it is `http` or `https`.
 - **The page never gets a secret back.** The values of `${NAME}` are encrypted with a key from the keychain of the system. When there is none, Yamabiko refuses to keep them. The page only sees the names.
 - **Logins are forgotten** when the connection ends.
 - **`~/.claude.json` is only read.** Other projects are written when you change a server, and what Yamabiko does not know in them stays as it was.
+
+## When it listens to a server with an address
+
+Yamabiko adds the headers that you gave it, and logs in as you when the server asks. **So whoever reaches its address on this computer can use the server as you.** That is every program that you run, and every user of the computer. A web page cannot: a request from another site is refused. Stop listening when you are done.
 
 ## What is in a tape
 
