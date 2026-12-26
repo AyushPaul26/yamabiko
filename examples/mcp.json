@@ -1,0 +1,6 @@
+{
+  "mcpServers": {
+    "teahouse": { "command": "../bin/teahouse" },
+    "teahouse-noisy": { "command": "../bin/teahouse", "args": ["--noisy"] }
+  }
+}

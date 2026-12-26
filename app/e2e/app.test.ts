@@ -1,0 +1,188 @@
+import { spawn } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect } from "@playwright/test";
+import { bin, connect, pick, teahouse, test } from "./desk";
+
+test("finds a tool, calls it from a form, and shows every word", async ({ start, step }) => {
+  const page = await start(teahouse);
+  await step("Connect to a server");
+  await connect(page);
+  await expect(page.getByRole("heading", { name: "Teahouse" })).toBeVisible();
+  await step("Choose a tool. Its form comes from its schema");
+  await pick(page, "search_menu");
+  await page.getByLabel("kind").selectOption({ label: "green" });
+  await page.getByLabel("max_price").fill("5");
+  await step("Call it");
+  await page.getByRole("button", { name: /^Call/ }).click();
+  const answer = page.getByRole("region", { name: "Answer" });
+  await expect(answer).toContainText("Sencha");
+  await expect(answer).not.toContainText("Gyokuro");
+  await step("The same answer, as it crossed the wire");
+  await answer.getByRole("button", { name: "Show it in the console" }).click();
+  await expect(page.getByRole("region", { name: "Console" })).toContainText('"structuredContent"');
+  await step("Now a tool that fails");
+  await pick(page, "smash_cups");
+  await page.getByRole("button", { name: /^Call/ }).click();
+  await expect(answer).toContainText("The tool failed");
+  await expect(answer).toContainText("the owner is looking at you");
+  await expect(page.getByRole("region", { name: "Console" })).toContainText("somebody tried to smash the cups");
+});
+
+test("a list of objects is a form, and what does not fit can still be sent", async ({ start, step }) => {
+  const page = await start(teahouse);
+  await connect(page);
+  await step("A list of objects, with defaults");
+  await pick(page, "place_order");
+  await page.getByLabel("items[0].tea").fill("Hojicha");
+  await expect(page.getByLabel("items[0].cups")).toHaveValue("1");
+  await page.getByRole("button", { name: "Add to items" }).click();
+  await page.getByLabel("items[1].tea").fill("Genmaicha");
+  await page.getByRole("button", { name: /^Call/ }).click();
+  await expect(page.getByRole("region", { name: "Answer" })).toContainText("It costs $7.50");
+  await step("It says what is wrong, and sends it anyway");
+  await page.getByLabel("items[1].cups").fill("40");
+  await expect(page.getByLabel("What does not fit")).toContainText("items[1].cups has to be at most 12");
+  await page.getByRole("button", { name: /^Call/ }).click();
+  await expect(page.getByRole("region", { name: "Answer" })).toContainText(/maximum|40/);
+  await step("The same question, as JSON");
+  await page.getByRole("tab", { name: "JSON" }).first().click();
+  const code = page.locator('[data-code="Arguments"]');
+  await expect(code).toContainText("Genmaicha");
+  await code.locator(".view-lines").click();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type('{"items":[{"tea":"Gyokuro","cups":2}]}');
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await expect(page.getByRole("region", { name: "Answer" })).toContainText("It costs $18.00");
+});
+
+test("a server asks in the middle of a call, and a call can be stopped", async ({ start, step }) => {
+  const page = await start(teahouse);
+  await connect(page);
+  await step("This tool needs an answer before it answers");
+  await pick(page, "reserve_table");
+  await page.getByLabel("people").fill("2");
+  await page.getByRole("button", { name: /^Call/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Who is the table for?");
+  await dialog.getByLabel("name").fill("Lafcadio");
+  await step("A person answers");
+  await dialog.getByRole("button", { name: "Answer" }).click();
+  await expect(page.getByRole("region", { name: "Answer" })).toContainText("A table for 2, for Lafcadio.");
+  await step("A slow tool says how it goes");
+  await pick(page, "brew");
+  await page.getByRole("textbox", { name: "tea", exact: true }).fill("Sencha");
+  await page.getByLabel("seconds").fill("10");
+  await page.getByRole("button", { name: /^Call/ }).click();
+  await expect(page.getByRole("status")).toContainText("Steeping");
+  await step("Nobody wants to wait. Stop it");
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("You stopped it");
+  await expect(page.getByRole("region", { name: "Console" })).toContainText("somebody left before the tea was ready");
+});
+
+test("reads resources and gets prompts", async ({ start, step }) => {
+  const page = await start(teahouse);
+  await connect(page);
+  await step("A resource can be a picture");
+  await pick(page, "The house");
+  await expect(page.getByRole("img", { name: "teahouse://house" })).toBeVisible();
+  await step("A template has a form too");
+  await pick(page, "One tea");
+  await page.getByLabel("name").fill("sencha");
+  await page.getByRole("button", { name: /^Read/ }).click();
+  await expect(page.getByRole("region", { name: "Answer" })).toContainText("60 seconds at 75 degrees");
+  await step("A prompt gives messages");
+  await pick(page, "recommend");
+  await expect(page.getByLabel("What does not fit")).toContainText("mood is missing");
+  await page.getByLabel("mood").fill("tired");
+  await page.getByRole("button", { name: /^Get/ }).click();
+  await expect(page.getByRole("region", { name: "Answer" })).toContainText("somebody who feels tired");
+});
+
+test("from an empty window to a server over HTTP, with a secret that stays out of the file", async ({ home, start, app, web, step }) => {
+  const page = await start();
+  await expect(page.getByRole("heading", { name: "Connect. Call. See every word." })).toBeVisible();
+  await step("Nothing here yet. Make a project");
+  const file = join(home, "mcp.json");
+  await app().evaluate(({ dialog }, path) => { dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath: path }); }, file);
+  await page.getByRole("button", { name: "New project" }).click();
+  const dialog = page.getByRole("dialog");
+  await step("Paste what the README of a server says");
+  await dialog.getByLabel("Name").evaluate((el, text) => {
+    const data = new DataTransfer();
+    data.setData("text", text);
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  }, JSON.stringify({ mcpServers: { far: { type: "http", url: await web(), headers: { "X-Key": "${TEA_KEY}" } } } }));
+  await expect(dialog.getByLabel("Address", { exact: true })).toHaveValue(/127\.0\.0\.1/);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole("region", { name: "Explorer" }).getByRole("button", { name: "Connect", exact: true }).click();
+  await step("It needs a secret, and asks for it");
+  await expect(dialog).toContainText("far needs a value");
+  await dialog.getByLabel("TEA_KEY").fill("a-real-secret");
+  await dialog.getByRole("button", { name: "Keep and connect" }).click();
+  await expect(page.getByRole("heading", { name: "Teahouse" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Console" })).toContainText("tools/list");
+  expect(readFileSync(file, "utf8")).toContain("${TEA_KEY}");
+  expect(readFileSync(file, "utf8")).not.toContain("a-real-secret");
+  expect(await page.locator("body").innerText()).not.toContain("a-real-secret");
+  expect(readFileSync(join(home, ".yamabiko", "app", "variables"), "latin1")).not.toContain("a-real-secret");
+  await step("Everything is there the next time");
+  const again = await start();
+  await expect(again.getByRole("navigation").getByRole("button", { name: "far", exact: false }).first()).toBeVisible();
+});
+
+test("shows a server that is wrong, and why", async ({ start, step }) => {
+  const page = await start({ noisy: { command: bin("teahouse"), args: ["--noisy"] }, broken: { command: bin("teahouse"), args: ["--nothing"] }, lost: { command: "this-does-not-exist" } });
+  await step("It prints where only messages can go. Other clients break here");
+  await connect(page, "noisy");
+  await expect(page.getByRole("region", { name: "Console" })).toContainText("not a messageTeahouse is running!");
+  await expect(page.getByRole("heading", { name: "Teahouse" })).toBeVisible();
+  await step("It does not start, and says why");
+  await connect(page, "broken");
+  await expect(page.getByRole("alert")).toContainText("the server did not answer");
+  await connect(page, "lost");
+  await expect(page.getByRole("alert")).toContainText("there is no program called this-does-not-exist");
+});
+
+test("sees another program talk to a server, and makes a test of it", async ({ home, start, step }) => {
+  const page = await start(teahouse);
+  await connect(page);
+  await step("Another client talks to the server. Yamabiko listens in the middle");
+  const env = { ...process.env, YAMABIKO_HOME: join(home, ".yamabiko") };
+  const other = spawn(bin("yamabiko"), ["call", "search_menu", '{"kind":"roasted"}', "--", bin("yamabiko"), "listen", "--name", "somebody-else", "--", bin("teahouse")], { env, stdio: "ignore" });
+  await new Promise((done) => other.once("exit", done));
+  const tape = page.getByRole("region", { name: "Tapes" }).getByRole("button", { name: /^somebody-else/ });
+  await page.bringToFront();
+  await tape.click({ timeout: 15_000 });
+  await expect(page.getByRole("tabpanel").or(page.locator("main, body"))).toContainText("tools/call");
+  await step("Ask the same again, and compare");
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("1 the same, 0 different");
+  await step("Now the tape remembers another price");
+  const path = join(home, "changed.jsonl");
+  const { readdirSync } = await import("node:fs");
+  const tapes = join(home, ".yamabiko", "tapes");
+  writeFileSync(path, readFileSync(join(tapes, readdirSync(tapes)[0] as string), "utf8").replaceAll('"price":3.5', '"price":3'));
+  writeFileSync(join(tapes, "2030-changed.jsonl"), readFileSync(path, "utf8").replace("somebody-else", "changed"));
+  await page.getByRole("region", { name: "Tapes" }).getByRole("button", { name: /^changed/ }).click({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Check" })).toContainText("structuredContent.teas[1].price");
+});
+
+test("goes anywhere from the keyboard", async ({ start, step }) => {
+  const page = await start(teahouse);
+  await connect(page);
+  await expect(page.getByRole("heading", { name: "Teahouse" })).toBeVisible();
+  await step("Go to anything");
+  await page.keyboard.press("ControlOrMeta+K");
+  await page.getByPlaceholder("Go to anything").fill("brew");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("tab", { name: "brew" })).toHaveAttribute("aria-selected", "true");
+  await step("Light, for who prefers it");
+  await page.keyboard.press("ControlOrMeta+K");
+  await page.getByPlaceholder("Go to anything").fill("light");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+});
