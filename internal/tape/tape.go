@@ -137,7 +137,8 @@ func (r *Recorder) Add(e Entry) Entry {
 				delete(r.waiting, key)
 			}
 			e.Answers = r.entries[i].N
-			e.Ms = float64(e.At.Sub(r.entries[i].At).Microseconds()) / 1000
+			// The clock of Windows can stand still for a moment. Zero would mean that nobody looked at it.
+			e.Ms = float64(max(1, e.At.Sub(r.entries[i].At).Microseconds())) / 1000
 		}
 	}
 	r.entries = append(r.entries, e)
