@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/Joaopedroaquino/yamabiko/internal/tape"
 )
 
 // Dir is the folder. It may not exist yet.
@@ -39,4 +41,26 @@ func Create(path string) (*os.File, error) {
 		return nil, err
 	}
 	return os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+}
+
+// Record starts a tape in a file. Without a path, it goes where the app looks. Every entry is in the file
+// as soon as it is said, and a full disk is not a reason to stop the two that talk.
+func Record(path, name string) (*tape.Recorder, *os.File, error) {
+	if path == "" {
+		var err error
+		if path, err = Tape(name, time.Now()); err != nil {
+			return nil, nil, err
+		}
+	}
+	file, err := Create(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	var write func(tape.Entry) error
+	record := tape.NewRecorder(name, func(e tape.Entry) { _ = write(e) })
+	if write, err = tape.Append(file, record.Header()); err != nil {
+		_ = file.Close()
+		return nil, nil, err
+	}
+	return record, file, nil
 }

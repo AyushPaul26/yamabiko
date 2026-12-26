@@ -93,6 +93,9 @@ func (e *Engine) methods() map[string]method {
 		"request":    on(func(c ctx, p asking) (any, error) { return e.Request(c, p.Session, p.Method, p.Params) }),
 		"reply":      on(func(_ ctx, p replying) (any, error) { return true, e.Reply(p.Ask, p.Reply) }),
 
+		"listen":        on(func(_ ctx, p naming) (any, error) { return e.Listen(p.Path, p.Name) }),
+		"stopListening": on(func(_ ctx, p naming) (any, error) { e.StopListening(p.Path, p.Name); return true, nil }),
+
 		"tapes":      on(func(ctx, none) (any, error) { return e.Tapes() }),
 		"openTape":   on(func(_ ctx, p where) (any, error) { return e.OpenTape(p.Path) }),
 		"closeTape":  on(func(_ ctx, p where) (any, error) { e.CloseTape(p.Path); return true, nil }),

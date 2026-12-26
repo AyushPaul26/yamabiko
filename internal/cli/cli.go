@@ -13,7 +13,6 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"strings"
-	"time"
 
 	"github.com/Joaopedroaquino/yamabiko/internal/check"
 	"github.com/Joaopedroaquino/yamabiko/internal/client"
@@ -38,7 +37,8 @@ const usage = `yamabiko shows what an MCP client and a server say to each other.
 
   yamabiko look   -- <server>                 what the server has
   yamabiko call   <tool> [json] -- <server>   call a tool
-  yamabiko listen -- <server>                 stand between a client and a server, and write a tape
+  yamabiko listen -- <server>                 stand between a client and a server, and write a tape.
+                                              For an address, it says which one to give to the client
   yamabiko echo   <tape>                      be a server that says again what the tape heard
   yamabiko check  <tape> -- <server>          ask the same questions, and compare the answers
 
@@ -49,7 +49,8 @@ Options go before the two dashes:
   --json              for a program to read                         look, check
   --tape FILE         also write a tape                             look, call; for listen, where to write it
   --name NAME         how to call the tape                          listen
-  --header 'A: b'     goes with every request. It can repeat        look, call, check
+  --at HOST:PORT      where to listen, for a server with an address listen
+  --header 'A: b'     goes with every request. It can repeat        look, call, listen, check
   --protocol VERSION  offer an older version of MCP                 look, call, check
   --shape             compare the fields and types, not the values  check
   --ignore PATH       do not compare this, as in content[*].text    check
@@ -82,6 +83,7 @@ type command struct {
 	json     bool
 	tape     string
 	name     string
+	at       string
 	headers  many
 	protocol string
 	shape    bool
@@ -134,6 +136,7 @@ func (c *command) run(ctx context.Context, args []string) (int, error) {
 	f.BoolVar(&c.json, "json", false, "")
 	f.StringVar(&c.tape, "tape", "", "")
 	f.StringVar(&c.name, "name", "", "")
+	f.StringVar(&c.at, "at", fmt.Sprintf("127.0.0.1:%d", listen.Port), "")
 	f.Var(&c.headers, "header", "")
 	f.StringVar(&c.protocol, "protocol", "", "")
 	f.BoolVar(&c.shape, "shape", false, "")
@@ -160,23 +163,35 @@ func (c *command) connect(ctx context.Context) (*client.Session, error) {
 	if len(c.server) == 0 {
 		return nil, fmt.Errorf("say which server, after two dashes. %w", errUsage)
 	}
-	t := client.Target{Name: c.called(), Command: c.server[0], Args: c.server[1:], Headers: map[string]string{}}
+	headers, err := c.with()
+	if err != nil {
+		return nil, err
+	}
+	t := client.Target{Name: c.called(), Command: c.server[0], Args: c.server[1:], Headers: headers}
 	if isAddress(c.server) {
 		t.URL, t.Command = c.server[0], ""
-	}
-	for _, h := range c.headers {
-		name, value, ok := strings.Cut(h, ":")
-		if !ok {
-			return nil, errors.New("a header is a name and a value, as in 'Authorization: Bearer abc'")
-		}
-		t.Headers[strings.TrimSpace(name)] = strings.TrimSpace(value)
 	}
 	ctx, cancel := context.WithTimeout(ctx, client.Patience)
 	defer cancel()
 	return client.Connect(ctx, t, client.Options{
 		Version: Version(), Protocol: c.protocol,
-		Browse: func(address string) { _, _ = fmt.Fprintf(c.Err, "Log in here:\n%s\n", address) },
+		Browse: c.browse,
 	})
+}
+
+func (c *command) browse(address string) { _, _ = fmt.Fprintf(c.Err, "Log in here:\n%s\n", address) }
+
+// with is the headers that somebody asked for.
+func (c *command) with() (map[string]string, error) {
+	all := map[string]string{}
+	for _, h := range c.headers {
+		name, value, ok := strings.Cut(h, ":")
+		if !ok {
+			return nil, errors.New("a header is a name and a value, as in 'Authorization: Bearer abc'")
+		}
+		all[strings.TrimSpace(name)] = strings.TrimSpace(value)
+	}
+	return all, nil
 }
 
 func isAddress(server []string) bool {
@@ -324,30 +339,30 @@ func (c *command) listen(ctx context.Context) (int, error) {
 	if len(c.server) == 0 {
 		return failed, fmt.Errorf("say which server, after two dashes. %w", errUsage)
 	}
-	if isAddress(c.server) {
-		return failed, errors.New("listen only knows servers that are a command, for now")
+	headers, err := c.with()
+	if err != nil {
+		return failed, err
 	}
-	path := c.tape
-	if path == "" {
-		var err error
-		if path, err = home.Tape(c.called(), time.Now()); err != nil {
-			return failed, err
-		}
-	}
-	file, err := home.Create(path)
+	record, file, err := home.Record(c.tape, c.called())
 	if err != nil {
 		return failed, err
 	}
 	defer func() { _ = file.Close() }()
-	var write func(tape.Entry) error
-	record := tape.NewRecorder(c.called(), func(e tape.Entry) {
-		// A full disk is not a reason to stop the two that talk.
-		_ = write(e)
-	})
-	if write, err = tape.Append(file, record.Header()); err != nil {
+	if !isAddress(c.server) {
+		return listen.Between(ctx, c.server, c.Streams, record)
+	}
+	through, err := client.Through(ctx, headers, record, c.browse)
+	if err != nil {
 		return failed, err
 	}
-	return listen.Between(ctx, c.server, c.Streams, record)
+	web, err := listen.InFront(ctx, c.at, c.server[0], through, record)
+	if err != nil {
+		return failed, fmt.Errorf("%w. Choose another place with --at", err)
+	}
+	defer web.Close()
+	_, _ = fmt.Fprintf(c.Err, "Give this address to the client:\n%s\n\nThe tape is %s\nTo stop, press Ctrl C.\n", web.Address, file.Name())
+	<-ctx.Done()
+	return fine, nil
 }
 
 func (c *command) read() (tape.Header, []tape.Entry, error) {

@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"bufio"
 	"bytes"
 	"context"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -119,6 +121,37 @@ func TestATapeOfAnotherClientBecomesAServerAndATest(t *testing.T) {
 	}
 	if code, out, _ := run(t, "check", "--ignore", "structuredContent.teas[*].name", "--ignore", "content[*].text", changed, "--", tea); code != 0 {
 		t.Errorf("what is ignored exits with %d: %s", code, out)
+	}
+}
+
+func TestItListensToAServerWithAnAddress(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "web.jsonl")
+	ctx, stop := context.WithCancel(t.Context())
+	says, err := io.Pipe()
+	done := make(chan int, 1)
+	go func() {
+		done <- Run(ctx, []string{"listen", "--at", "127.0.0.1:0", "--tape", path, "--", teahouse.Web(t)}, Streams{In: strings.NewReader(""), Out: io.Discard, Err: err})
+		_ = err.Close()
+	}()
+	lines := bufio.NewReader(says)
+	_, _ = lines.ReadString('\n')
+	address, _ := lines.ReadString('\n')
+	go func() { _, _ = io.Copy(io.Discard, lines) }()
+
+	for _, protocol := range []string{"2025-06-18", "2026-07-28"} {
+		if code, out, err := run(t, "call", "search_menu", `{"kind":"black"}`, "--protocol", protocol, "--", strings.TrimSpace(address)); code != 0 || !strings.Contains(out, "Wakoucha") {
+			t.Errorf("in %s it exits with %d: %s%s", protocol, code, out, err)
+		}
+	}
+	stop()
+	if code := <-done; code != 0 {
+		t.Errorf("after Ctrl C it exits with %d", code)
+	}
+	if code, out, err := run(t, "check", path, "--", teahouse.Path(t)); code != 0 || !strings.Contains(out, "2 the same, 0 different") {
+		t.Errorf("the check exits with %d: %s%s", code, out, err)
+	}
+	if code, _, err := run(t, "listen", "--at", "0.0.0.0:0", "--tape", path, "--", "http://127.0.0.1:1/mcp"); code != 2 || !strings.Contains(err, "not a place on this computer") {
+		t.Errorf("for everybody it exits with %d: %s", code, err)
 	}
 }
 

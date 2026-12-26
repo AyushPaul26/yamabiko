@@ -2,10 +2,12 @@
 package teahouse
 
 import (
+	"bufio"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -34,4 +36,24 @@ func Path(t testing.TB) string {
 		t.Fatal(err)
 	}
 	return path
+}
+
+// Web starts one that speaks over HTTP, and gives its address.
+func Web(t testing.TB) string {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), Path(t), "--http", "127.0.0.1:0")
+	logs, err := cmd.StderrPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
+	line, err := bufio.NewReader(logs).ReadString('\n')
+	_, address, ok := strings.Cut(strings.TrimSpace(line), "open at ")
+	if !ok {
+		t.Fatalf("the teahouse is not open: %q, %v", line, err)
+	}
+	return address
 }

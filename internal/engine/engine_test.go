@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -216,5 +218,56 @@ func TestATapeIsFollowedWhileSomebodyWritesIt(t *testing.T) {
 	_, _ = f.WriteString(`{"n":2,"from":"server","text":"two"}` + "\n")
 	if got := a.event("tape"); !strings.Contains(got, `"text":"two"`) {
 		t.Errorf("then came %s", got)
+	}
+}
+
+func TestAnotherClientIsHeard(t *testing.T) {
+	a := start(t)
+	path := filepath.Join(t.TempDir(), "mcp.json")
+	web := teahouse.Web(t)
+	b, _ := json.Marshal(o{"mcpServers": o{
+		"far":  o{"url": web, "headers": o{"X-Key": "${TEA_KEY}"}},
+		"near": o{"command": "./tea", "args": []string{"--noisy"}, "env": o{"KEY": "${TEA_KEY}"}},
+	}})
+	_ = os.WriteFile(path, b, 0o600)
+
+	// A command: the client runs Yamabiko, and the secret keeps its name.
+	got, err := a.ask("listen", o{"path": path, "name": "near"})
+	var near Listened
+	_ = json.Unmarshal([]byte(got), &near)
+	if want := []string{"listen", "--name", "near", "--", filepath.Join(filepath.Dir(path), "tea"), "--noisy"}; err != "" || !slices.Equal(near.Server.Args, want) || near.Server.Env["KEY"] != "${TEA_KEY}" {
+		t.Errorf("it says %s %s", got, err)
+	}
+
+	// An address: it opens another one, and writes the tape.
+	if got, _ := a.ask("listen", o{"path": path, "name": "far"}); !strings.Contains(got, `"missing":["TEA_KEY"]`) {
+		t.Errorf("without the variable it says %s", got)
+	}
+	a.ask("variables", o{path: o{"TEA_KEY": "1"}})
+	got, err = a.ask("listen", o{"path": path, "name": "far"})
+	var far Listened
+	_ = json.Unmarshal([]byte(got), &far)
+	if err != "" || far.Server.URL == "" || far.Server.URL == web || strings.Contains(got, "X-Key") {
+		t.Fatal(got, err)
+	}
+	if again, _ := a.ask("listen", o{"path": path, "name": "far"}); again != got {
+		t.Errorf("the second time it says %s, and not %s", again, got)
+	}
+	a.ask("openTape", o{"path": far.Tape})
+	req, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, far.Server.URL, strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	res, e := http.DefaultClient.Do(req)
+	if e != nil {
+		t.Fatal(e)
+	}
+	_ = res.Body.Close()
+	if got := a.event("tape"); !strings.Contains(got, "tools/list") {
+		t.Errorf("the app saw %s", got)
+	}
+	a.ask("stopListening", o{"path": path, "name": "far"})
+	if res, err := http.DefaultClient.Do(req.Clone(t.Context())); err == nil {
+		_ = res.Body.Close()
+		t.Error("it still listens")
 	}
 }

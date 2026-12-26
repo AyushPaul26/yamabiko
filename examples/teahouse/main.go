@@ -13,6 +13,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"strings"
@@ -50,11 +51,15 @@ func main() {
 
 	server := open()
 	if *address != "" {
-		log.Printf("open at http://%s/mcp", *address)
+		listener, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", *address)
+		if err != nil {
+			log.Fatal(err)
+		}
+		log.Printf("open at http://%s/mcp", listener.Addr())
 		handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{Stateless: true})
 		mux := http.NewServeMux()
 		mux.Handle("/mcp", handler)
-		log.Fatal((&http.Server{Addr: *address, Handler: mux, ReadHeaderTimeout: 5 * time.Second}).ListenAndServe())
+		log.Fatal((&http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}).Serve(listener))
 	}
 	if *noisy {
 		fmt.Println("Teahouse is running!")

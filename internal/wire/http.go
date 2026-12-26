@@ -48,7 +48,7 @@ func (h *HTTP) RoundTrip(req *http.Request) (*http.Response, error) {
 		}
 	}
 	asked.HTTP = &tape.HTTP{Method: req.Method, URL: Address(req.URL), Headers: keep(req.Header)}
-	h.Tape.Add(asked)
+	n := h.Tape.Add(asked).N
 
 	res, err := next.RoundTrip(req)
 	if err != nil {
@@ -63,7 +63,7 @@ func (h *HTTP) RoundTrip(req *http.Request) (*http.Response, error) {
 	case h.Private:
 		h.Tape.Add(tape.Entry{From: tape.Server, HTTP: around})
 	case kind == "text/event-stream" && res.StatusCode < 300:
-		res.Body = &ear{ReadCloser: res.Body, hear: (&events{tape: h.Tape, http: around}).feed}
+		res.Body = &ear{ReadCloser: res.Body, hear: (&events{tape: h.Tape, http: around, asked: n}).feed}
 	default:
 		var body []byte
 		res.Body = &ear{ReadCloser: res.Body, hear: func(b []byte, end bool) {
@@ -71,7 +71,7 @@ func (h *HTTP) RoundTrip(req *http.Request) (*http.Response, error) {
 			// An empty answer that is not a problem is only a receipt.
 			if end && (len(body) > 0 || res.StatusCode >= 300) {
 				e := entry(tape.Server, body)
-				e.HTTP = around
+				e.HTTP, e.Answers = around, n
 				h.Tape.Add(e)
 			}
 		}}
@@ -121,10 +121,11 @@ func (e *ear) Close() error {
 
 // events takes the messages out of a stream of server-sent events.
 type events struct {
-	tape *tape.Recorder
-	http *tape.HTTP
-	part []byte
-	data []byte
+	tape  *tape.Recorder
+	http  *tape.HTTP
+	asked int // the entry of the request, if it is one
+	part  []byte
+	data  []byte
 }
 
 func (s *events) feed(b []byte, _ bool) {
@@ -145,7 +146,7 @@ func (s *events) feed(b []byte, _ bool) {
 		}
 		if len(line) == 0 && len(bytes.TrimSpace(s.data)) > 0 {
 			e := entry(tape.Server, s.data)
-			e.HTTP = s.http
+			e.HTTP, e.Answers = s.http, s.asked
 			s.tape.Add(e)
 			s.data = nil
 		}

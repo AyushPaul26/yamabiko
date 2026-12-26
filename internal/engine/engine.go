@@ -30,6 +30,7 @@ type Engine struct {
 	asks      map[int]chan client.Reply
 	lastAsk   int
 	following map[string]context.CancelFunc // tapes that the app is looking at
+	listening map[string]*listening         // by the path of the project and the name of the server
 }
 
 // Variables are the values for ${NAME} in a project. The app keeps them, encrypted.
@@ -42,6 +43,7 @@ func New(version string) (*Engine, error) {
 		version: version, home: dir, emit: func(string, any) {},
 		variables: map[string]Variables{}, sessions: map[string]*client.Session{},
 		asks: map[int]chan client.Reply{}, following: map[string]context.CancelFunc{},
+		listening: map[string]*listening{},
 	}, err
 }
 
@@ -235,31 +237,38 @@ type browseEvent struct {
 	URL string `json:"url"`
 }
 
-// Connect starts a server of a project, and says hello to it.
-func (e *Engine) Connect(ctx context.Context, c Connecting) (Connected, error) {
-	f, err := project.Read(c.Path)
+// server reads how to reach a server: as it is written, and with the values of its variables.
+func (e *Engine) server(path, name string) (written, filled project.Server, missing []string, err error) {
+	f, err := project.Read(path)
 	if err != nil {
-		return Connected{}, err
+		return written, filled, nil, err
 	}
-	written, err := f.Server(c.Name)
-	if err != nil {
-		return Connected{}, err
+	if written, err = f.Server(name); err != nil {
+		return written, filled, nil, err
 	}
 	e.mu.Lock()
-	values := e.variables[c.Path]
-	_, taken := e.sessions[c.Session]
+	values := e.variables[path]
 	e.mu.Unlock()
-	if taken || c.Session == "" {
-		return Connected{}, errors.New("this session is already open")
-	}
-	server, missing := written.Fill(func(name string) (string, bool) {
+	filled, missing = written.Fill(func(name string) (string, bool) {
 		if v, ok := values[name]; ok {
 			return v, true
 		}
 		return os.LookupEnv(name)
 	})
-	if len(missing) > 0 {
-		return Connected{Missing: missing}, nil
+	return written, filled, missing, nil
+}
+
+// Connect starts a server of a project, and says hello to it.
+func (e *Engine) Connect(ctx context.Context, c Connecting) (Connected, error) {
+	e.mu.Lock()
+	_, taken := e.sessions[c.Session]
+	e.mu.Unlock()
+	if taken || c.Session == "" {
+		return Connected{}, errors.New("this session is already open")
+	}
+	_, server, missing, err := e.server(c.Path, c.Name)
+	if err != nil || len(missing) > 0 {
+		return Connected{Missing: missing}, err
 	}
 	dir := server.Cwd
 	if !filepath.IsAbs(dir) { // from the file, so that it works for the whole team
@@ -373,6 +382,9 @@ func (e *Engine) stop() {
 	}
 	for _, stop := range e.following {
 		stop()
+	}
+	for _, l := range e.listening {
+		l.stop()
 	}
 	e.mu.Unlock()
 	closing.Wait()
