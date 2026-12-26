@@ -1,13 +1,13 @@
-<p align="center">
+<h1 align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
     <img alt="yamabiko, uma montanha com duas orelhas e a boca aberta" src="docs/assets/logo-light.svg" width="420">
   </picture>
-</p>
+</h1>
 
 <p align="center"><b>Conecte a qualquer servidor MCP. Chame. Veja cada palavra.</b></p>
 
-<p align="center">Um app de desktop e um comando, para quem escreve servidores e clientes MCP.<br><a href="README.md">English</a></p>
+<p align="center">Um depurador de código aberto para o Model Context Protocol (MCP).<br>Um app de desktop e um comando, para quem escreve servidores e clientes MCP.<br><a href="README.md">English</a></p>
 
 <p align="center">
   <a href="https://github.com/Joaopedroaquino/yamabiko/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Joaopedroaquino/yamabiko/actions/workflows/ci.yml/badge.svg?branch=main"></a>
@@ -18,8 +18,10 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/tape-dark.png">
-    <img alt="Uma fita: o que um cliente e um servidor disseram um ao outro, uma mensagem aberta, uma ferramenta que falhou, e as mesmas perguntas feitas de novo, com uma resposta que mudou" src="docs/assets/tape-light.png" width="860">
+    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/assets/tape-dark.png">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/tape-light.png">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/film-dark.gif">
+    <img alt="O app, por dezesseis segundos: dá um endereço para o cliente, mostra cada mensagem enquanto o cliente e o servidor conversam, abre uma que falhou e faz as mesmas perguntas de novo. Uma resposta mudou" src="docs/assets/film-light.gif" width="860">
   </picture>
 </p>
 

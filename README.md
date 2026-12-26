@@ -1,13 +1,13 @@
-<p align="center">
+<h1 align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
     <img alt="yamabiko, a mountain with two ears and an open mouth" src="docs/assets/logo-light.svg" width="420">
   </picture>
-</p>
+</h1>
 
 <p align="center"><b>Connect to any MCP server. Call it. See every word.</b></p>
 
-<p align="center">A desktop app and a command, for people who write MCP servers and clients.<br><a href="README.pt-BR.md">Português</a></p>
+<p align="center">An open source debugger for the Model Context Protocol.<br>A desktop app and a command, for people who write MCP servers and clients.<br><a href="README.pt-BR.md">Português</a></p>
 
 <p align="center">
   <a href="https://github.com/Joaopedroaquino/yamabiko/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Joaopedroaquino/yamabiko/actions/workflows/ci.yml/badge.svg?branch=main"></a>
@@ -18,8 +18,10 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/tape-dark.png">
-    <img alt="A tape: what a client and a server said to each other, one message open, a tool that failed, and the same questions asked again, with one answer that changed" src="docs/assets/tape-light.png" width="860">
+    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/assets/tape-dark.png">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/tape-light.png">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/film-dark.gif">
+    <img alt="The app, for sixteen seconds: it gives an address for the client, shows each message while the client and the server talk, opens one that failed, and asks the same questions again. One answer changed" src="docs/assets/film-light.gif" width="860">
   </picture>
 </p>
 
