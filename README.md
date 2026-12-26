@@ -1,11 +1,11 @@
-<h1 align="center">
+<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
     <img alt="yamabiko, a mountain with two ears and an open mouth" src="docs/assets/logo-light.svg" width="420">
   </picture>
-</h1>
+</p>
 
-<p align="center"><b>Connect to any MCP server. Call it. See every word.</b></p>
+<h3 align="center">Connect to any MCP server. Call it. See every word.</h3>
 
 <p align="center">An open source debugger for the Model Context Protocol.<br>A desktop app and a command, for people who write MCP servers and clients.<br><a href="README.pt-BR.md">Português</a></p>
 

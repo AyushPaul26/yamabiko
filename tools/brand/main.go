@@ -29,8 +29,9 @@ func yamabiko(colour string) string {
 		`<circle cx="256" cy="352" r="38" fill="%[2]s"/>`, colour, vermilion)
 }
 
-// name is "yamabiko", drawn with one line that is as thick everywhere. The letters stand on 100.
-func name(colour string) string {
+// name is "yamabiko", drawn with one line that is as thick everywhere, and how wide it is. The letters
+// stand on 100.
+func name(colour string) (string, int) {
 	at := 0
 	var lines, dots []string
 	letter := func(width int, d string) {
@@ -48,7 +49,7 @@ func name(colour string) string {
 	letter(62, "M0-40V100M58 0L0 60M22 38L62 100")            // k
 	letter(76, "M0 38a38 38 0 0 1 76 0V62a38 38 0 0 1-76 0Z") // o
 	return fmt.Sprintf(`<g fill="none" stroke="%[1]s" stroke-width="15" stroke-linecap="round" stroke-linejoin="round">%[2]s</g><g fill="%[1]s">%[3]s</g>`,
-		colour, strings.Join(lines, ""), strings.Join(dots, ""))
+		colour, strings.Join(lines, ""), strings.Join(dots, "")), at - 42
 }
 
 func svg(width, height int, label, inside string) string {
@@ -60,8 +61,11 @@ const about = "yamabiko: a mountain with two ears, two eyes and an open mouth, a
 
 func drawings() map[string]string {
 	logo := func(colour string) string {
-		return svg(860, 240, about, `<g transform="translate(4 -8) scale(.5)">`+yamabiko(colour)+`</g><g transform="translate(286 92) scale(.72)">`+name(colour)+`</g>`)
+		word, wide := name(colour)
+		// The creature starts 26 from the left, so the name ends 26 from the right.
+		return svg(286+wide*72/100+5+26, 240, about, `<g transform="translate(4 -8) scale(.5)">`+yamabiko(colour)+`</g><g transform="translate(286 92) scale(.72)">`+word+`</g>`)
 	}
+	word, _ := name(light)
 	return map[string]string{
 		"logo-light.svg": logo(dark),
 		"logo-dark.svg":  logo(light),
@@ -71,7 +75,7 @@ func drawings() map[string]string {
 		"app.svg": svg(1024, 1024, "yamabiko", `<rect x="100" y="100" width="824" height="824" rx="186" fill="`+ink+`"/><g transform="translate(214 212) scale(1.164)">`+
 			yamabiko(light)+`</g>`),
 		"social.svg": svg(1280, 640, "yamabiko. Connect to any MCP server. Call it. See every word.", `<rect width="1280" height="640" fill="`+ink+`"/>`+
-			`<g transform="translate(150 150) scale(.5)">`+yamabiko(light)+`</g><g transform="translate(440 252) scale(.82)">`+name(light)+`</g>`+
+			`<g transform="translate(150 150) scale(.5)">`+yamabiko(light)+`</g><g transform="translate(440 252) scale(.82)">`+word+`</g>`+
 			`<text x="150" y="492" fill="`+light+`" font-family="Geist, system-ui, sans-serif" font-size="42">Connect to any MCP server. Call it. See every word.</text>`),
 	}
 }

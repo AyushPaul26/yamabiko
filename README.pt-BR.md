@@ -1,11 +1,11 @@
-<h1 align="center">
+<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
     <img alt="yamabiko, uma montanha com duas orelhas e a boca aberta" src="docs/assets/logo-light.svg" width="420">
   </picture>
-</h1>
+</p>
 
-<p align="center"><b>Conecte a qualquer servidor MCP. Chame. Veja cada palavra.</b></p>
+<h3 align="center">Conecte a qualquer servidor MCP. Chame. Veja cada palavra.</h3>
 
 <p align="center">Um depurador de código aberto para o Model Context Protocol (MCP).<br>Um app de desktop e um comando, para quem escreve servidores e clientes MCP.<br><a href="README.md">English</a></p>
 
