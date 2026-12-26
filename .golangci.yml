@@ -1,0 +1,54 @@
+version: "2"
+
+linters:
+  enable:
+    - bodyclose
+    - copyloopvar
+    - depguard
+    - errorlint
+    - gocritic
+    - gosec
+    - intrange
+    - modernize
+    - nilerr
+    - noctx
+    - perfsprint
+    - revive
+    - unconvert
+    - unparam
+    - usestdlibvars
+  settings:
+    depguard:
+      rules:
+        # A tape is only data. That is why a file, a test and a screen can all use it.
+        tape:
+          files: ["**/internal/tape/*.go", "!$test"]
+          deny:
+            - { pkg: os, desc: a tape does not know where it is kept }
+            - { pkg: net/http, desc: a tape does not know where it came from }
+            - { pkg: github.com/modelcontextprotocol/go-sdk, desc: a tape has what was said and not what a library understood }
+        # Only the two packages that talk to servers know the library.
+        library:
+          files: ["**/internal/{project,listen,echo,check,engine,cli,home}/*.go", "!$test"]
+          deny:
+            - { pkg: github.com/modelcontextprotocol/go-sdk, desc: use internal/client }
+    gosec:
+      excludes:
+        - G204 # to run servers is what it does
+        - G304 # it opens the files that the person chose
+        - G703 # the same, in other words
+        - G704 # it calls the address that the person wrote
+
+  exclusions:
+    rules:
+      - path: _test\.go|^examples/|^internal/teahouse/
+        linters: [gosec, noctx, bodyclose, unparam]
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/Joaopedroaquino/yamabiko
