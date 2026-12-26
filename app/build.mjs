@@ -15,6 +15,12 @@ const flags = `-ldflags=-s -w -X github.com/Joaopedroaquino/yamabiko/internal/cl
 const go = (name, from) => promisify(execFile)("go", ["build", "-trimpath", flags, "-o", `bin/${name}${exe}`, from], { cwd: root });
 await rm(new URL("dist", import.meta.url), { recursive: true, force: true });
 
+// Monaco carries an old copy of DOMPurify. The one from npm goes in its place.
+const purify = {
+  name: "purify", enforce: "pre",
+  resolveId(source) { return source.endsWith("dompurify/dompurify.js") ? this.resolve("dompurify", fileURLToPath(new URL("package.json", import.meta.url))) : null; },
+};
+
 await Promise.all([
   go("yamabiko", "./cmd/yamabiko"),
   go("teahouse", "./examples/teahouse"),
@@ -23,7 +29,7 @@ await Promise.all([
     outdir: "dist", outExtension: { ".js": ".cjs" }, bundle: true, platform: "node", format: "cjs", external: ["electron"],
   }),
   build({
-    root: "src/renderer", base: "./", logLevel: "warn", plugins: [react(), tailwind()], worker: { format: "es" },
+    root: "src/renderer", base: "./", logLevel: "warn", plugins: [purify, react(), tailwind()], worker: { format: "es" },
     build: { outDir: "../../dist/renderer", emptyOutDir: true, chunkSizeWarningLimit: 6000 },
   }),
 ]);

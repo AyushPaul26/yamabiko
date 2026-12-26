@@ -9,3 +9,11 @@ mac: { category: public.app-category.developer-tools, target: [dmg, zip], identi
 linux: { category: Development, target: [AppImage] }
 win: { target: [nsis] }
 artifactName: "Yamabiko-${version}-${os}-${arch}.${ext}"
+# Another program cannot run the app as Node, look inside it, or put other code in it. It could ask for the secrets.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
