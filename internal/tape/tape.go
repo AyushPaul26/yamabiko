@@ -116,18 +116,26 @@ func NewRecorder(name string, on func(Entry)) *Recorder {
 // Header is the first line of this tape.
 func (r *Recorder) Header() Header { return r.header }
 
-// Add puts an entry at the end. If it is an answer, it finds the question.
+// Add puts an entry at the end. If it is an answer, it finds the question. Two clients can use the same
+// id at the same time, so whoever knows which entry it answers says it in Answers.
 func (r *Recorder) Add(e Entry) Entry {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	e.N, e.At = len(r.entries)+1, r.now().UTC()
+	hint := e.Answers
+	e.N, e.At, e.Answers = len(r.entries)+1, r.now().UTC(), 0
 	switch m := e.Parse(); {
 	case m.IsRequest():
 		r.waiting[string(e.From)+string(m.ID)] = len(r.entries)
 	case m.IsAnswer():
 		key := string(other(e.From)) + string(m.ID)
-		if i, ok := r.waiting[key]; ok {
-			delete(r.waiting, key)
+		i, ok := r.waiting[key]
+		if hint > 0 && hint < e.N && bytes.Equal(r.entries[hint-1].Parse().ID, m.ID) {
+			i, ok = hint-1, true
+		}
+		if ok {
+			if r.waiting[key] == i {
+				delete(r.waiting, key)
+			}
 			e.Answers = r.entries[i].N
 			e.Ms = float64(e.At.Sub(r.entries[i].At).Microseconds()) / 1000
 		}
@@ -284,7 +292,8 @@ func (t *Reader) line() ([]byte, error) {
 	for {
 		more, err := t.in.ReadBytes('\n')
 		t.part = append(t.part, more...)
-		if err != nil {
+		// The last line of a file made by hand may not end. Half of an object is never valid.
+		if err != nil && !json.Valid(t.part) {
 			return nil, err
 		}
 		line := bytes.TrimSpace(t.part)

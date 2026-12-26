@@ -67,3 +67,15 @@ func TestOtherFilesAreRefused(t *testing.T) {
 		}
 	}
 }
+
+func TestTheLastLineCountsWithoutItsEnd(t *testing.T) {
+	const file = `{"yamabiko":1,"name":"a"}
+{"from":"client","msg":{"id":1,"method":"ping"}}
+{"from":"server","msg":{"id":1,"result":{}}}`
+	if _, entries, err := Read(strings.NewReader(file)); err != nil || len(Exchanges(entries)) != 1 {
+		t.Errorf("it read %+v, %v", entries, err)
+	}
+	if _, entries, err := Read(strings.NewReader(file[:len(file)-3])); err != nil || len(entries) != 1 {
+		t.Errorf("of half a line it read %+v, %v", entries, err)
+	}
+}
