@@ -280,7 +280,7 @@ func (e *Engine) Connect(ctx context.Context, c Connecting) (Connected, error) {
 	waiting, cancel := context.WithTimeout(ctx, client.Patience)
 	defer cancel()
 	s, err := client.Connect(waiting, client.Target{
-		Name: c.Name, Command: server.Command, Args: server.Args, Env: server.Env, Dir: dir, URL: server.URL, Headers: server.Headers,
+		Name: c.Name, Command: server.Command, Args: server.Args, Env: server.Env, Alone: true, Dir: dir, URL: server.URL, Headers: server.Headers,
 	}, client.Options{
 		Version: e.version, Protocol: c.Protocol,
 		On:      func(t tape.Entry) { e.emit("entry", entryEvent{c.Session, t}) },

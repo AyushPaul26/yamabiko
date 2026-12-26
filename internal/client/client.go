@@ -32,6 +32,7 @@ type Target struct {
 	Command string
 	Args    []string
 	Env     map[string]string
+	Alone   bool // of the environment of Yamabiko, only what every program needs goes to the server
 	Dir     string
 	URL     string
 	Headers map[string]string
@@ -128,7 +129,7 @@ func (t Target) transport(record *tape.Recorder, o Options) (mcp.Transport, erro
 		if t.Command == "" {
 			return nil, errors.New("this server has no command and no address")
 		}
-		return &wire.Stdio{Command: t.Command, Args: t.Args, Env: environment(t.Env), Dir: t.Dir, Tape: record}, nil
+		return &wire.Stdio{Command: t.Command, Args: t.Args, Env: environment(t.Env, t.Alone), Dir: t.Dir, Tape: record}, nil
 	}
 	u, err := url.Parse(t.URL)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
@@ -155,8 +156,21 @@ func hasLogin(headers map[string]string) bool {
 	return false
 }
 
-func environment(extra map[string]string) []string {
+// usual is what a program needs to run. The keys that a shell has, such as the ones of a cloud, are not here.
+var usual = []string{
+	"HOME", "LOGNAME", "PATH", "SHELL", "TERM", "USER", "LANG", "LC_ALL", "LC_CTYPE", "TZ", "TMPDIR", "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS",
+	"APPDATA", "COMSPEC", "HOMEDRIVE", "HOMEPATH", "LOCALAPPDATA", "PATHEXT", "PROCESSOR_ARCHITECTURE", "PROGRAMDATA", "PROGRAMFILES",
+	"SYSTEMDRIVE", "SYSTEMROOT", "TEMP", "TMP", "USERNAME", "USERPROFILE", "WINDIR",
+}
+
+func environment(extra map[string]string, alone bool) []string {
 	env := os.Environ()
+	if alone {
+		env = slices.DeleteFunc(env, func(line string) bool {
+			name, _, _ := strings.Cut(line, "=")
+			return !slices.Contains(usual, strings.ToUpper(name))
+		})
+	}
 	for name, value := range extra {
 		env = append(env, name+"="+value)
 	}
