@@ -14,6 +14,7 @@ func TestCompareFindsWhatMatters(t *testing.T) {
 	}{
 		"the same":              {`{"a":[1,{"b":null}]}`, `{"a":[1,{"b":null}]}`, How{}, nil},
 		"a value":               {`{"a":{"b":1}}`, `{"a":{"b":2}}`, How{}, []string{"a.b"}},
+		"the last digit":        {`{"a":1234567890123456788}`, `{"a":1234567890123456789}`, How{}, []string{"a"}},
 		"a type":                {`{"a":"1"}`, `{"a":1}`, How{Shape: true}, []string{"a"}},
 		"a value, by its shape": {`{"a":"1"}`, `{"a":"2"}`, How{Shape: true}, nil},
 		"a field that is gone":  {`{"a":1,"b":1}`, `{"a":1}`, How{Shape: true}, []string{"b"}},
