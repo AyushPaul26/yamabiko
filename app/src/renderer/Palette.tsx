@@ -5,7 +5,7 @@ import { command, idOf, KINDS, keyOf, openItem, openServer, openTape, useApp } f
 
 const commands: [string, string][] = [
   ["addServer", "Add a server"], ["newProject", "New project"], ["openProject", "Open a project"], ["openTape", "Open a tape"], ["saveTape", "Save the tape"],
-  ["connect", "Connect or disconnect"], ["refresh", "Ask for everything again"], ["console", "Show or hide the console"], ["theme:dark", "Dark"], ["theme:light", "Light"], ["theme:system", "Look as the system"],
+  ["connect", "Connect or disconnect"], ["refresh", "Ask for everything again"], ["listen", "Listen to another client"], ["console", "Show or hide the console"], ["theme:dark", "Dark"], ["theme:light", "Light"], ["theme:system", "Look as the system"],
 ];
 const row = "flex cursor-default items-center gap-2.5 rounded-md px-3 py-1.5 data-[selected=true]:bg-raised [&_svg]:size-3.5 [&_svg]:text-soft";
 const group = "[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:text-soft";

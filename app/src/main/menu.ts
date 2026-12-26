@@ -14,7 +14,7 @@ export function menu(send: (command: string) => void, link: (url: string) => voi
       item("Close Tab", "closeTab", "CmdOrCtrl+W"), ...(mac ? [] : [line, { role: "quit" as const }]),
     ] },
     { role: "editMenu" },
-    { label: "Run", submenu: [item("Send", "send", "CmdOrCtrl+Enter"), item("Stop", "stop", "CmdOrCtrl+."), line, item("Connect or Disconnect", "connect", "CmdOrCtrl+Shift+C"), item("Ask for Everything Again", "refresh", "CmdOrCtrl+R")] },
+    { label: "Run", submenu: [item("Send", "send", "CmdOrCtrl+Enter"), item("Stop", "stop", "CmdOrCtrl+."), line, item("Connect or Disconnect", "connect", "CmdOrCtrl+Shift+C"), item("Ask for Everything Again", "refresh", "CmdOrCtrl+R"), item("Listen to Another Client…", "listen", "CmdOrCtrl+L")] },
     { label: "View", submenu: [
       item("Console", "console", "CmdOrCtrl+J"), line, item("Dark", "theme:dark"), item("Light", "theme:light"), item("As the System", "theme:system"), line,
       { role: "resetZoom" }, { role: "zoomIn" }, { role: "zoomOut" }, { role: "togglefullscreen" }, ...(app.isPackaged ? [] : [{ role: "toggleDevTools" as const }]),

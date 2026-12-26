@@ -9,7 +9,7 @@ import * as variables from "./variables";
 
 const METHODS = new Set([
   "hello", "openProject", "newProject", "forget", "saveServer", "removeServer", "connect", "disconnect", "list", "request", "reply",
-  "tapes", "openTape", "closeTape", "deleteTape", "saveTape", "check",
+  "listen", "stopListening", "tapes", "openTape", "closeTape", "deleteTape", "saveTape", "check",
 ]);
 const HOME = "yamabiko://app/";
 

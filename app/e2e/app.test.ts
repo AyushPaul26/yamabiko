@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect } from "@playwright/test";
@@ -169,6 +169,29 @@ test("sees another program talk to a server, and makes a test of it", async ({ h
   await page.getByRole("region", { name: "Tapes" }).getByRole("button", { name: /^changed/ }).click({ timeout: 15_000 });
   await page.getByRole("button", { name: "Check", exact: true }).click();
   await expect(page.getByRole("region", { name: "Check" })).toContainText("structuredContent.teas[1].price");
+});
+
+test("listens to another client of a server over HTTP, while they talk", async ({ start, step, web }) => {
+  const page = await start({ far: { url: await web(), headers: { "X-Key": "${TEA_KEY}" } } });
+  await page.getByRole("navigation").getByRole("listitem").filter({ hasText: "far" }).getByRole("button").first().click();
+  await step("Listen to another client. The secret stays here");
+  await page.getByRole("button", { name: "Listen to another client" }).click();
+  await page.getByRole("dialog").getByLabel("TEA_KEY").fill("oolong");
+  await page.getByRole("dialog").getByRole("button", { name: "Keep", exact: true }).click();
+  const configuration = page.getByRole("dialog").getByLabel("Configuration");
+  await expect(configuration).toContainText("http://127.0.0.1:");
+  await expect(configuration).not.toContainText("X-Key");
+  const { mcpServers } = JSON.parse((await configuration.textContent()) ?? "") as { mcpServers: { far: { url: string } } };
+  await page.getByRole("dialog").getByRole("button", { name: "Copy", exact: true }).click();
+  await step("Now the client talks, and the tape is here as it happens");
+  const said = spawnSync(bin("yamabiko"), ["call", "search_menu", '{"kind":"roasted"}', "--", mcpServers.far.url], { encoding: "utf8" });
+  expect(said.stdout).toContain("Hojicha");
+  await expect(page.getByText("tools/call").first()).toBeVisible();
+  await step("And it stops");
+  await page.getByRole("tab", { name: "far" }).first().click();
+  await page.getByRole("status", { name: "Listening" }).getByRole("button", { name: "Stop" }).click();
+  await expect(page.getByRole("status", { name: "Listening" })).toHaveCount(0);
+  expect(spawnSync(bin("yamabiko"), ["look", "--", mcpServers.far.url]).status).toBe(2);
 });
 
 test("goes anywhere from the keyboard", async ({ start, step }) => {

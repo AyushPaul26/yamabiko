@@ -1,11 +1,11 @@
 import { Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { Dict, Question, Server } from "../types";
+import type { Dict, Listened, Question, Server } from "../types";
 import { bridge, say } from "./api";
 import { join, pasted, split } from "./command";
 import { Form } from "./Form";
 import { problems, start } from "./schema";
-import { connect, keyOf, note, type Place, removeServer, reply, saveServer, useApp } from "./state";
+import { connect, keyOf, note, type Place, removeServer, reply, saveServer, stopListening, useApp } from "./state";
 import { Button, cn, field, IconButton, Modal, Problem, Tabs } from "./ui";
 
 export function Dialogs() {
@@ -15,7 +15,8 @@ export function Dialogs() {
   if (asked) return <Asked key={asked.ask} id={asked.ask} session={asked.session} question={asked.question} />;
   switch (dialog?.type) {
     case "server": return <ServerForm key={dialog.was?.name} path={dialog.path} was={dialog.was} onClose={close} />;
-    case "variables": return <Variables place={dialog.place} missing={dialog.missing} onClose={close} />;
+    case "variables": return <Variables place={dialog.place} missing={dialog.missing} then={dialog.then} onClose={close} />;
+    case "listen": return <Listen place={dialog.place} heard={dialog.heard} onClose={close} />;
     case "remove": return (
       <Modal title={`Remove ${dialog.place.name}?`} about="It goes out of the file. The server itself stays where it is." onClose={close}>
         <footer className="flex justify-end gap-2 p-5"><Button onClick={close}>Keep it</Button><Button look="danger" onClick={() => void removeServer(dialog.place)}>Remove</Button></footer>
@@ -91,7 +92,7 @@ function ServerForm({ path, was, onClose }: { path: string; was?: Server; onClos
   );
 }
 
-function Variables({ place, missing, onClose }: { place: Place; missing: string[]; onClose: () => void }) {
+function Variables({ place, missing, then, onClose }: { place: Place; missing: string[]; then?: () => unknown; onClose: () => void }) {
   const [known, setKnown] = useState<string[]>([]);
   const [values, setValues] = useState<Record<string, string>>({});
   const [more, setMore] = useState("");
@@ -102,7 +103,8 @@ function Variables({ place, missing, onClose }: { place: Place; missing: string[
     try {
       for (const [name, value] of Object.entries(values)) if (value) await bridge.setVariable(place.path, name, value);
       onClose();
-      if (missing.length > 0) await connect(place);
+      if (then) await then();
+      else if (missing.length > 0) await connect(place);
       else note("Connect again to use them");
     } catch (error) { note(say(error), true); }
   };
@@ -124,8 +126,29 @@ function Variables({ place, missing, onClose }: { place: Place; missing: string[
             </div>
           )}
         </div>
-        <footer className="flex justify-end gap-2 px-5 pt-2 pb-5"><Button onClick={onClose}>Cancel</Button><Button look="main" type="submit">{missing.length > 0 ? "Keep and connect" : "Keep"}</Button></footer>
+        <footer className="flex justify-end gap-2 px-5 pt-2 pb-5"><Button onClick={onClose}>Cancel</Button><Button look="main" type="submit">{missing.length > 0 && !then ? "Keep and connect" : "Keep"}</Button></footer>
       </form>
+    </Modal>
+  );
+}
+
+/** What to write in the configuration of another client, so that what it says is in a tape. */
+function Listen({ place, heard, onClose }: { place: Place; heard: Listened; onClose: () => void }) {
+  const text = JSON.stringify({ mcpServers: { [place.name]: heard.server } }, null, 2);
+  const url = heard.server.url;
+  return (
+    <Modal wide title={`Listen to another client of ${place.name}`} about="Put this in the configuration of the client, in the place of the server. Then use the client." onClose={onClose}>
+      <div className="px-5 py-3">
+        <pre aria-label="Configuration" className="words max-h-[40vh] overflow-auto rounded-md bg-paper px-3 py-2 font-mono text-xs break-all whitespace-pre-wrap">{text}</pre>
+        <p className="mt-3 text-xs text-soft">{url
+          ? "Yamabiko listens until you stop it, or close the app. It adds the headers of this server, and logs in if the server asks, so the client needs neither. Other programs on this computer can use the address too."
+          : "The client starts Yamabiko, and Yamabiko starts the server. Each conversation is a tape, in the list on the left."}</p>
+      </div>
+      <footer className="flex justify-end gap-2 px-5 pt-2 pb-5">
+        {url && <Button onClick={() => { void stopListening(place); onClose(); }}>Stop listening</Button>}
+        {url && <Button onClick={() => void bridge.copy(url).then(() => note("Copied"))}>Copy the address</Button>}
+        <Button look="main" onClick={() => void bridge.copy(text).then(() => { note("Copied"); onClose(); })}>Copy</Button>
+      </footer>
     </Modal>
   );
 }

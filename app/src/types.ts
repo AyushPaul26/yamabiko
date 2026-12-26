@@ -40,6 +40,9 @@ export interface Result {
   changes?: { path: string; was?: Json; is?: Json }[];
 }
 
+/** What to write in another client. With an address, Yamabiko is already listening, and has a tape. */
+export interface Listened { server: Omit<Server, "name">; tape?: string; missing?: string[] }
+
 /** What the page can ask the engine: the parameters, and the answer. */
 export interface Methods {
   hello: [object, Hello];
@@ -53,6 +56,8 @@ export interface Methods {
   list: [{ session: string; kind: Kind }, Item[]];
   request: [{ session: string; method: string; params: Dict }, Answer];
   reply: [{ ask: number; reply: Reply }, true];
+  listen: [{ path: string; name: string }, Listened];
+  stopListening: [{ path: string; name: string }, true];
   tapes: [object, Kept[]];
   openTape: [{ path: string }, { header: { name: string; at: string }; entries: Entry[] }];
   closeTape: [{ path: string }, true];

@@ -1,6 +1,6 @@
 // All the state of the page, and everything that changes it.
 import { create } from "zustand";
-import type { Answer, Dict, Entry, Hello, Info, Item, Kept, Kind, Project, Question, Reply, Result, Server } from "../types";
+import type { Answer, Dict, Entry, Hello, Info, Item, Kept, Kind, Listened, Project, Question, Reply, Result, Server } from "../types";
 import { ask, bridge, say } from "./api";
 import { start } from "./schema";
 
@@ -31,7 +31,8 @@ export interface Draft { value: Dict; text?: string; mode: "form" | "json" }
 export interface Tape { entries: Entry[]; problem?: string; checking?: boolean; results?: Result[] }
 export type Dialog =
   | { type: "server"; path: string; was?: Server }
-  | { type: "variables"; place: Place; missing: string[] }
+  | { type: "variables"; place: Place; missing: string[]; then?: () => unknown }
+  | { type: "listen"; place: Place; heard: Listened }
   | { type: "remove"; place: Place }
   | null;
 
@@ -39,6 +40,8 @@ interface State {
   hello: Hello | null;
   projects: Project[];
   lives: Record<string, Live>;
+  /** The servers with an address that another client can reach through Yamabiko. */
+  listening: Record<string, Listened>;
   tabs: Tab[];
   tab: string | null;
   drafts: Record<string, Draft>;
@@ -53,7 +56,7 @@ interface State {
 }
 
 export const useApp = create<State>(() => ({
-  hello: null, projects: [], lives: {}, tabs: [], tab: null, drafts: {}, runs: {}, asks: [], kept: [], tapes: {},
+  hello: null, projects: [], lives: {}, listening: {}, tabs: [], tab: null, drafts: {}, runs: {}, asks: [], kept: [], tapes: {},
   dialog: null, palette: false, console: true, notes: [],
 }));
 const { getState: get, setState: set } = useApp;
@@ -102,7 +105,7 @@ export async function newProject() {
 
 export async function closeProject(path: string) {
   for (const tab of get().tabs) if (placeOf(tab)?.path === path) closeTab(tab.id);
-  for (const server of get().projects.find((p) => p.path === path)?.servers ?? []) await disconnect({ path, name: server.name });
+  for (const server of get().projects.find((p) => p.path === path)?.servers ?? []) { await disconnect({ path, name: server.name }); await stopListening({ path, name: server.name }); }
   await ask("forget", { path }).catch(orNote);
   set((s) => ({ projects: s.projects.filter((p) => p.path !== path) }));
 }
@@ -111,7 +114,7 @@ export async function closeProject(path: string) {
 export async function saveServer(path: string, was: Server | undefined, server: Server) {
   putProject(await ask("saveServer", { path, was: was?.name, server }));
   set({ dialog: null });
-  if (was) await disconnect({ path, name: was.name });
+  if (was) { await disconnect({ path, name: was.name }); await stopListening({ path, name: was.name }); }
   if (was && was.name !== server.name) for (const t of get().tabs) if (placeOf(t)?.path === path && placeOf(t)?.name === was.name) closeTab(t.id);
   openTab({ id: `server\n${keyOf({ path, name: server.name })}`, type: "server", place: { path, name: server.name } });
 }
@@ -119,6 +122,7 @@ export async function saveServer(path: string, was: Server | undefined, server: 
 export async function removeServer(place: Place) {
   set({ dialog: null });
   await disconnect(place);
+  await stopListening(place);
   try { putProject(await ask("removeServer", place)); } catch (error) { return orNote(error); }
   for (const t of get().tabs) if (t.type !== "tape" && keyOf(t.place) === keyOf(place)) closeTab(t.id);
 }
@@ -268,6 +272,27 @@ export async function reply(id: number, r: Reply) {
   await ask("reply", { ask: id, reply: r }).catch(orNote);
 }
 
+// Other clients
+
+export async function listen(place: Place): Promise<void> {
+  try {
+    const heard = await ask("listen", place);
+    if (heard.missing) return set({ dialog: { type: "variables", place, missing: heard.missing, then: () => listen(place) } });
+    if (heard.tape) {
+      set((s) => ({ listening: { ...s.listening, [keyOf(place)]: heard } }));
+      await lookForTapes();
+      await openTape(heard.tape);
+    }
+    set({ dialog: { type: "listen", place, heard } });
+  } catch (error) { orNote(error); }
+}
+
+export async function stopListening(place: Place) {
+  if (!get().listening[keyOf(place)]) return;
+  await ask("stopListening", place).catch(orNote);
+  set((s) => { const { [keyOf(place)]: _, ...listening } = s.listening; return { listening }; });
+}
+
 // Tapes
 
 export async function lookForTapes() {
@@ -342,6 +367,7 @@ function command(name: string) {
     addServer: () => (path && !s.projects.find((p) => p.path === path)?.borrowed ? set({ dialog: { type: "server", path } }) : newProject()),
     saveTape: () => place && saveTape(place, true), closeTab: () => s.tab && closeTab(s.tab), send: () => send(), stop: () => stop(),
     connect: () => place && (live && live.status !== "off" ? disconnect(place) : connect(place)), refresh: () => place && refreshAll(place),
+    listen: () => (place ? listen(place) : note("Choose a server first", true)),
   };
   all[name]?.();
 }
@@ -379,7 +405,7 @@ export async function begin() {
   bridge.on("answered", ({ ask: id }) => set((s) => ({ asks: s.asks.filter((a) => a.ask !== id) })));
   bridge.on("tape", ({ path, entry }) => tape(path, (t) => ({ entries: [...t.entries, entry] })));
   bridge.on("stopped", (why) => {
-    set((s) => ({ lives: Object.fromEntries(Object.entries(s.lives).map(([k, l]) => [k, { ...l, status: "off" as const }])), asks: [] }));
+    set((s) => ({ lives: Object.fromEntries(Object.entries(s.lives).map(([k, l]) => [k, { ...l, status: "off" as const }])), listening: {}, asks: [] }));
     note(why, true);
   });
   bridge.on("command", command);

@@ -1,8 +1,8 @@
-import { KeyRound, Pencil, Play, Save, Square, Unplug } from "lucide-react";
+import { Ear, KeyRound, Pencil, Play, Save, Square, Unplug } from "lucide-react";
 import type { Json as Value } from "../types";
 import { join } from "./command";
 import { Json } from "./Json";
-import { connect, disconnect, keyOf, type Place, saveTape, serverOf, useApp } from "./state";
+import { connect, disconnect, keyOf, listen, type Place, saveTape, serverOf, stopListening, useApp } from "./state";
 import { Button, field, Problem } from "./ui";
 
 const versions = ["", "2025-11-25", "2025-06-18", "2025-03-26"];
@@ -10,6 +10,7 @@ const versions = ["", "2025-11-25", "2025-06-18", "2025-03-26"];
 export function ServerPage({ place }: { place: Place }) {
   const server = useApp((s) => serverOf(s, place));
   const live = useApp((s) => s.lives[keyOf(place)]);
+  const heard = useApp((s) => s.listening[keyOf(place)]);
   const borrowed = useApp((s) => s.projects.find((p) => p.path === place.path)?.borrowed);
   if (!server) return null;
   const status = live?.status ?? "off";
@@ -30,6 +31,7 @@ export function ServerPage({ place }: { place: Place }) {
           {status === "off" && <Button look="main" onClick={() => void connect(place)}><Play />Connect</Button>}
           {status === "connecting" && <Button onClick={() => void disconnect(place)}><Square />Stop</Button>}
           {status === "on" && <><Button onClick={() => void disconnect(place)}><Unplug />Disconnect</Button><Button onClick={() => void saveTape(place)}><Save />Keep the tape</Button></>}
+          <Button onClick={() => void listen(place)}><Ear />Listen to another client</Button>
           <Button look="quiet" onClick={() => useApp.setState({ dialog: { type: "variables", place, missing: [] } })}><KeyRound />Variables</Button>
           {!borrowed && <Button look="quiet" onClick={() => useApp.setState({ dialog: { type: "server", path: place.path, was: server } })}><Pencil />Edit</Button>}
           {status === "off" && (
@@ -43,6 +45,13 @@ export function ServerPage({ place }: { place: Place }) {
             </label>
           )}
         </div>
+        {heard && (
+          <div role="status" aria-label="Listening" className="flex items-center gap-3 rounded-md border border-line px-3 py-2">
+            <span className="size-1.5 shrink-0 rounded-full bg-good" />
+            <span className="words min-w-0 flex-1">Listening at <span className="font-mono text-xs break-all">{heard.server.url}</span></span>
+            <Button size="small" onClick={() => void stopListening(place)}>Stop</Button>
+          </div>
+        )}
         {info?.instructions && <div><h2 className="mb-1 text-xs text-soft">What it tells the model</h2><p className="words whitespace-pre-line">{info.instructions}</p></div>}
         {info && <div><h2 className="mb-1 text-xs text-soft">What it can do</h2><Json value={info.capabilities as Value} className="rounded-md bg-sheet px-3 py-2" /></div>}
       </div>
