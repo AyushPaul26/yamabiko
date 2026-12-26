@@ -1,0 +1,27 @@
+name: A server that it does not understand
+description: It does not connect, a form is wrong, or an answer is not shown well
+labels: [server]
+body:
+  - type: markdown
+    attributes:
+      value: This is the most useful kind of report. A tape has everything that was said, so read it before you paste it here.
+  - type: input
+    id: server
+    attributes:
+      label: Which server?
+      description: The command or the address, if other people can use it. Without passwords.
+      placeholder: npx -y my-server
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What is wrong?
+    validations:
+      required: true
+  - type: textarea
+    id: tape
+    attributes:
+      label: The lines of the tape that show it
+      description: In the app, "Save the tape". In the terminal, `yamabiko look --tape file.jsonl -- your server`.
+      render: json
