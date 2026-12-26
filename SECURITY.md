@@ -1,0 +1,32 @@
+# Security
+
+## Reporting a problem
+
+Please use **Security > Report a vulnerability** on GitHub instead of opening a public issue.
+
+## Yamabiko runs what you tell it to run
+
+A server in a project is a command, and to connect to it is to run it, as you. **Read a project that came from somebody else before you connect.** To open it runs nothing.
+
+## What Yamabiko does to stay safe
+
+- **It opens no port.** The app and the engine talk over a pipe. The one exception is a login with OAuth: while it waits for the browser, it listens on `127.0.0.1:47822`.
+- **Nothing leaves your computer**, except what you send to a server. No account, no telemetry, no look for updates.
+- **A server cannot run code in the window.** What it answers is shown as text or as an image. The page has no access to Node or to the network, and a link only opens in your browser if it is `http` or `https`.
+- **The page never gets a secret back.** The values of `${NAME}` are encrypted with a key from the keychain of the system. When there is none, Yamabiko refuses to keep them. The page only sees the names.
+- **Logins are forgotten** when the connection ends.
+- **`~/.claude.json` is only read.** Other projects are written when you change a server, and what Yamabiko does not know in them stays as it was.
+
+## What is in a tape
+
+A tape is written so that only you can read it. Before you share one, know what it has:
+
+- **Every message, complete.** Arguments, answers, and the log of the server. If there is a password in them, it is in the tape.
+- **The command that started a local server**, without its arguments and its environment.
+- **Not the secrets of HTTP.** Only headers that are known to be harmless are written, so `Authorization` and cookies are left out. An address loses its query.
+
+`yamabiko listen` keeps its tapes in `~/.yamabiko/tapes`, and never deletes them. That is for you to do.
+
+## What is known
+
+The editor, Monaco, carries its own copy of DOMPurify, and that version has an open advisory about templates. Yamabiko has no templates, and the page refuses code that is not its own. It goes away when Monaco updates it.
