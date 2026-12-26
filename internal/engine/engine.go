@@ -246,6 +246,9 @@ func (e *Engine) server(path, name string) (written, filled project.Server, miss
 	if written, err = f.Server(name); err != nil {
 		return written, filled, nil, err
 	}
+	if written.Type == "sse" {
+		return written, filled, nil, errors.New("this server speaks SSE, the old way of MCP over HTTP. Yamabiko only knows the one that came after. Many servers have both, at another address")
+	}
 	e.mu.Lock()
 	values := e.variables[path]
 	e.mu.Unlock()
