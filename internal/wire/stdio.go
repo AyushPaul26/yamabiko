@@ -13,17 +13,11 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
-	"strings"
-	"sync"
-	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/Joaopedroaquino/yamabiko/internal/tape"
 )
-
-// patience is how long a server has to leave, each time that it is asked in a stronger way.
-const patience = 2 * time.Second
 
 // Stdio starts a program and talks to its standard input and output.
 type Stdio struct {
@@ -38,44 +32,30 @@ type Stdio struct {
 func (s *Stdio) Connect(ctx context.Context) (mcp.Connection, error) {
 	cmd := exec.Command(s.Command, s.Args...) //nolint:noctx // Close ends it, in the order that the protocol asks
 	cmd.Env, cmd.Dir = s.Env, s.Dir
-	ownGroup(cmd)
-	in, err := cmd.StdinPipe()
-	if err != nil {
-		return nil, err
+	heard, speak := io.Pipe()
+	deaf := false
+	// Only messages go on: a server that prints something else is wrong, but that is a reason to show it,
+	// and not a reason to stop listening.
+	out := func(line []byte) {
+		if !Hear(s.Tape, tape.Server, line) || deaf {
+			return
+		}
+		if _, err := speak.Write(line); err != nil {
+			deaf = true // nobody reads any more, but what is left to say still goes to the tape
+		}
 	}
-	out, err := cmd.StdoutPipe()
+	s.Tape.Say(tape.Note, "starting "+s.Command)
+	program, err := Start(cmd, out, func(line []byte) { HearLog(s.Tape, line) }, func(err error) {
+		s.Tape.Say(tape.Note, "stopped "+s.Command+": "+how(err))
+		_ = speak.Close()
+	})
 	if err != nil {
-		return nil, err
-	}
-	logs, err := cmd.StderrPipe()
-	if err != nil {
-		return nil, err
-	}
-	if err := cmd.Start(); err != nil {
 		if errors.Is(err, exec.ErrNotFound) {
 			return nil, fmt.Errorf("there is no program called %s in the PATH", s.Command)
 		}
 		return nil, fmt.Errorf("%s did not start: %w", s.Command, err)
 	}
-	s.Tape.Say(tape.Note, "started "+s.Command)
-
-	heard, speak := io.Pipe()
-	var reading sync.WaitGroup
-	reading.Go(func() {
-		listen(out, s.Tape, speak)
-	})
-	reading.Go(func() {
-		EachLine(logs, func(line []byte) { s.Tape.Say(tape.Stderr, strings.TrimRight(string(line), "\r\n")) })
-	})
-	p := &process{cmd: cmd, in: in, tape: s.Tape, gone: make(chan struct{})}
-	go func() {
-		reading.Wait() // the pipes have to be empty before Wait closes them
-		err := cmd.Wait()
-		s.Tape.Say(tape.Note, "stopped "+s.Command+": "+how(err))
-		_ = speak.Close()
-		close(p.gone)
-	}()
-	return (&mcp.IOTransport{Reader: heard, Writer: p, MaxLineLength: -1}).Connect(ctx)
+	return (&mcp.IOTransport{Reader: heard, Writer: &mouth{program: program, tape: s.Tape}, MaxLineLength: -1}).Connect(ctx)
 }
 
 func how(err error) string {
@@ -85,18 +65,9 @@ func how(err error) string {
 	return err.Error()
 }
 
-// listen records each line of a server. Only messages go on: a server that prints something else is
-// wrong, but that is a reason to show it, and not a reason to stop listening.
-func listen(from io.Reader, t *tape.Recorder, to io.Writer) {
-	deaf := false
-	EachLine(from, func(line []byte) {
-		if !Hear(t, tape.Server, line) || deaf {
-			return
-		}
-		if _, err := to.Write(line); err != nil {
-			deaf = true // nobody reads any more, but what is left to say still goes to the tape
-		}
-	})
+// HearLog records a line of the log of a server.
+func HearLog(t *tape.Recorder, line []byte) {
+	t.Say(tape.Stderr, string(bytes.TrimRight(line, "\r\n")))
 }
 
 // Hear records a line. It is false when the line is not a message.
@@ -137,42 +108,27 @@ func EachLine(from io.Reader, do func(line []byte)) {
 	}
 }
 
-// process is the input of a server that runs here. Closing it ends the server.
-type process struct {
-	cmd  *exec.Cmd
-	in   io.WriteCloser
-	tape *tape.Recorder
-	gone chan struct{}
-	part []byte
-	once sync.Once
+// mouth is the input of a server that runs here. Closing it ends the server.
+type mouth struct {
+	program *Program
+	tape    *tape.Recorder
+	part    []byte
 }
 
-func (p *process) Write(b []byte) (int, error) {
-	p.part = append(p.part, b...)
+func (m *mouth) Write(b []byte) (int, error) {
+	m.part = append(m.part, b...)
 	for {
-		end := bytes.IndexByte(p.part, '\n')
+		end := bytes.IndexByte(m.part, '\n')
 		if end < 0 {
 			break
 		}
-		Hear(p.tape, tape.Client, p.part[:end])
-		p.part = p.part[end+1:]
+		Hear(m.tape, tape.Client, m.part[:end])
+		m.part = m.part[end+1:]
 	}
-	return p.in.Write(b)
+	return m.program.In.Write(b)
 }
 
-// Close asks the server to leave: first by ending its input, then with a signal, then by force.
-func (p *process) Close() error {
-	p.once.Do(func() {
-		_ = p.in.Close()
-		for _, harder := range []func(*exec.Cmd){interrupt, kill} {
-			select {
-			case <-p.gone:
-				return
-			case <-time.After(patience):
-				harder(p.cmd)
-			}
-		}
-		<-p.gone
-	})
+func (m *mouth) Close() error {
+	m.program.Close()
 	return nil
 }

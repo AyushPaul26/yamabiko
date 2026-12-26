@@ -8,6 +8,9 @@ import (
 
 func ownGroup(*exec.Cmd) {}
 
+// sweep does nothing, because the number of a process that left can be of another one.
+func sweep(*exec.Cmd) {}
+
 // Windows has no signal to ask nicely, so there is only one way.
 func interrupt(cmd *exec.Cmd) { kill(cmd) }
 
