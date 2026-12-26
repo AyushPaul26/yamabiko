@@ -87,6 +87,24 @@ export function start(root: Dict, raw: Json | undefined, needed = true, depth = 
   }
 }
 
+const isNumeric = (v: Json | undefined): v is number | bigint =>
+  typeof v === "bigint" || (typeof v === "number" && Number.isFinite(v));
+
+// Compare decimal coefficients at the same power of ten. Floating point division can
+// miss 0.3 / 0.1, and converting a bigint to a number can change the value.
+function decimal(n: number | bigint): [bigint, number] {
+  const [mantissa = "", exponent = "0"] = String(n).split("e");
+  const [whole = "", fraction = ""] = mantissa.split(".");
+  return [BigInt(whole + fraction), Number(exponent) - fraction.length];
+}
+
+function isMultiple(value: number | bigint, step: number | bigint): boolean {
+  const [n, ne] = decimal(value);
+  const [d, de] = decimal(step);
+  const scale = Math.min(ne, de);
+  return (n * 10n ** BigInt(ne - scale)) % (d * 10n ** BigInt(de - scale)) === 0n;
+}
+
 /** What does not fit, in words. */
 export function problems(root: Dict, raw: Json | undefined, value: Json | undefined, at = ""): string[] {
   const schema = resolve(root, raw);
@@ -115,10 +133,12 @@ export function problems(root: Dict, raw: Json | undefined, value: Json | undefi
       limit(value.length, schema.minLength, schema.maxLength, " characters");
       break;
     case "integer": case "number":
-      if (typeof value === "bigint") { limit(value, schema.minimum, schema.maximum, ""); break; }
-      if (typeof value !== "number") return [`${name} has to be a number`];
-      if (shapeOf(schema) === "integer" && !Number.isInteger(value)) found.push(`${name} has to be a whole number`);
+      if (typeof value !== "number" && typeof value !== "bigint") return [`${name} has to be a number`];
+      if (typeof value === "number" && shapeOf(schema) === "integer" && !Number.isInteger(value)) found.push(`${name} has to be a whole number`);
       limit(value, schema.minimum, schema.maximum, "");
+      if (isNumeric(schema.exclusiveMinimum) && value <= schema.exclusiveMinimum) found.push(`${name} has to be more than ${schema.exclusiveMinimum}`);
+      if (isNumeric(schema.exclusiveMaximum) && value >= schema.exclusiveMaximum) found.push(`${name} has to be less than ${schema.exclusiveMaximum}`);
+      if (isNumeric(value) && isNumeric(schema.multipleOf) && schema.multipleOf > 0 && !isMultiple(value, schema.multipleOf)) found.push(`${name} has to be a multiple of ${schema.multipleOf}`);
       break;
     case "boolean":
       if (typeof value !== "boolean") return [`${name} has to be yes or no`];
