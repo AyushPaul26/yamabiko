@@ -178,6 +178,7 @@ test("goes anywhere from the keyboard", async ({ start, step }) => {
   await step("Go to anything");
   await page.keyboard.press("ControlOrMeta+K");
   await page.getByPlaceholder("Go to anything").fill("brew");
+  await expect(page.getByRole("option", { name: "brew" })).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("tab", { name: "brew" })).toHaveAttribute("aria-selected", "true");
   await step("Light, for who prefers it");

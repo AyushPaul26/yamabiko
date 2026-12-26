@@ -9,6 +9,7 @@
   "type": "module",
   "main": "dist/main.cjs",
   "scripts": {
+    "postinstall": "install-electron",
     "typecheck": "tsc --noEmit",
     "build": "node build.mjs",
     "start": "npm run build && electron .",
