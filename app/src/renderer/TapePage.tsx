@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Group, Panel } from "react-resizable-panels";
+import { write } from "../json";
 import type { Json as Value } from "../types";
 import { check, type Place, useApp } from "./state";
 import { Button, cn, Empty, field, Handle, Problem, Switch } from "./ui";
@@ -65,4 +66,4 @@ export function TapePage({ path }: { path: string }) {
   );
 }
 
-const short = (v: Value | undefined) => { const t = v === undefined ? "nothing" : JSON.stringify(v); return t.length > 240 ? `${t.slice(0, 240)}…` : t; };
+const short = (v: Value | undefined) => { const t = v === undefined ? "nothing" : write(v); return t.length > 240 ? `${t.slice(0, 240)}…` : t; };

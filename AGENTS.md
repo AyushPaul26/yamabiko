@@ -33,6 +33,7 @@ cd app && npm run build && npx playwright test -g secret   # one test of the app
 | `app/src/main`                       | The window, the engine, the secrets. The only one with Node  |
 | `app/src/renderer/state.ts`          | All that the page knows, and all that it can do              |
 | `app/src/renderer/schema.ts`         | From a JSON Schema to a form. It only calculates             |
+| `app/src/json.ts`                    | Reads and writes JSON, and keeps long integers exact         |
 | `app/src/types.ts`                   | What the app and the engine say to each other                |
 | `tools/brand`                        | Draws the logo and the icons                                 |
 

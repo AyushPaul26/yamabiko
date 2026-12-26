@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { write } from "../json";
 import type { Json as Value } from "../types";
 
 const parts = /("(?:\\.|[^"\\])*")(\s*:)?|\b(?:true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
@@ -6,7 +7,7 @@ const parts = /("(?:\\.|[^"\\])*")(\s*:)?|\b(?:true|false|null)\b|-?\d+(?:\.\d+)
 /** JSON with colours, for the places where an editor would be too much. */
 export function Json({ value, className = "" }: { value: Value | undefined; className?: string }) {
   const lines = useMemo(() => {
-    const text = JSON.stringify(value, null, 2) ?? "";
+    const text = write(value, 2) ?? "";
     const out: (string | { kind: string; text: string })[] = [];
     let at = 0;
     for (const m of text.matchAll(parts)) {

@@ -1,6 +1,7 @@
 // What goes between the page, the main process and the engine.
 
-export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+/** A bigint is a whole number that JavaScript cannot hold in another way. See json.ts. */
+export type Json = null | boolean | number | bigint | string | Json[] | { [key: string]: Json };
 export type Dict = { [key: string]: Json };
 
 export interface Server {

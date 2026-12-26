@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { app, safeStorage } from "electron";
 
@@ -21,5 +21,7 @@ export function set(path: string, name: string, value: string | null) {
   const all = read();
   const { [name]: _was, ...rest } = all[path] ?? {};
   all[path] = value === null ? rest : { ...rest, [name]: value };
-  writeFileSync(file(), safeStorage.encryptString(JSON.stringify(all)), { mode: 0o600 });
+  // First beside it. If the disk is full, the ones from before are still there.
+  writeFileSync(`${file()}.new`, safeStorage.encryptString(JSON.stringify(all)), { mode: 0o600 });
+  renameSync(`${file()}.new`, file());
 }

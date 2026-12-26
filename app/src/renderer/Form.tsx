@@ -1,5 +1,6 @@
 import { Plus, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
+import { read, write } from "../json";
 import type { Dict, Json } from "../types";
 import { choices, isDict, resolve, shapeOf, start } from "./schema";
 import { Button, cn, field, IconButton, Switch } from "./ui";
@@ -31,12 +32,15 @@ function Field({ name, full, required, root, schema: raw, value, onChange }: { n
   const id = useId();
   const schema = resolve(root, raw);
   const shape = shapeOf(schema);
+  // Many libraries make a title from the name. It only helps when it says something else.
+  const plain = (text: string) => text.toLowerCase().replace(/[\s_-]/g, "");
+  const title = typeof schema.title === "string" && plain(schema.title) !== plain(name) ? schema.title : "";
   const type = shape === "list" ? "list" : shape === "choice" ? "" : shape;
   return (
     <div>
       <div className="mb-1 flex items-baseline gap-2">
-        <label htmlFor={id} className="font-mono text-sm">{String(schema.title ?? name)}</label>
-        <span className="text-xs text-soft">{[type, required && "required"].filter(Boolean).join(", ")}</span>
+        <label htmlFor={id} className="font-mono text-sm">{name}</label>
+        <span className="text-xs text-soft">{[title, type, required && "required"].filter(Boolean).join(", ")}</span>
       </div>
       {typeof schema.description === "string" && schema.description && <p className="words -mt-0.5 mb-1.5 text-xs whitespace-pre-line text-soft">{schema.description}</p>}
       <Control root={root} schema={schema} value={value} onChange={onChange} id={id} label={full} />
@@ -71,8 +75,8 @@ function Control(p: Part) {
       const long = typeof value === "string" && (value.length > 60 || value.includes("\n"));
       const all = { id, "aria-label": label, className: field, placeholder: Array.isArray(schema.examples) ? String(schema.examples[0]) : value === undefined ? "not sent" : "empty text", value: typeof value === "string" ? value : "" };
       // An empty box is not sent. To send an empty text, there is the JSON.
-      const write = (text: string) => onChange(text === "" ? undefined : text);
-      return long ? <textarea {...all} rows={4} onChange={(e) => write(e.target.value)} /> : <input {...all} spellCheck={false} onChange={(e) => write(e.target.value)} />;
+      const change = (text: string) => onChange(text === "" ? undefined : text);
+      return long ? <textarea {...all} rows={4} onChange={(e) => change(e.target.value)} /> : <input {...all} spellCheck={false} onChange={(e) => change(e.target.value)} />;
     }
     case "object":
       return <div className="border-l border-line pl-3.5"><Fields {...p} schema={schema} /></div>;
@@ -95,27 +99,33 @@ function Control(p: Part) {
   }
 }
 
+const numberIn = (text: string): Json | undefined => {
+  const n = Number(text);
+  if (text.trim() === "" || !Number.isFinite(n)) return undefined;
+  return /^\s*-?\d+\s*$/.test(text) && !Number.isSafeInteger(n) ? BigInt(text.trim()) : n;
+};
+
 /** Keeps what the person writes, as in "1." or "-", until it is a number. */
 function NumberBox({ value, onChange, id, label, schema }: Part & { schema: Dict }) {
   const [text, setText] = useState(value === undefined ? "" : String(value));
-  useEffect(() => { if (value !== undefined && Number(text) !== value) setText(String(value)); }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
-  const wrong = text !== "" && !Number.isFinite(Number(text));
+  // Another item of a list can come to this box.
+  useEffect(() => { if (numberIn(text) !== value) setText(value === undefined ? "" : String(value)); }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  const wrong = text !== "" && numberIn(text) === undefined;
   const limits = [typeof schema.minimum === "number" && `from ${schema.minimum}`, typeof schema.maximum === "number" && `to ${schema.maximum}`].filter(Boolean).join(" ");
   return (
     <input id={id} aria-label={label} aria-invalid={wrong} inputMode="decimal" className={cn(field, "font-mono", wrong && "border-ember")} placeholder={limits || "not sent"} value={text}
-      onChange={(e) => { setText(e.target.value); const n = Number(e.target.value); onChange(e.target.value.trim() === "" || !Number.isFinite(n) ? undefined : n); }} />
+      onChange={(e) => { setText(e.target.value); onChange(numberIn(e.target.value)); }} />
   );
 }
 
+const jsonIn = (text: string): Json | undefined => { try { return read(text) as Json; } catch { return undefined; } };
+
 function JsonBox({ value, onChange, id, label }: Part) {
-  const [text, setText] = useState(value === undefined ? "" : JSON.stringify(value));
-  const [wrong, setWrong] = useState(false);
+  const [text, setText] = useState(value === undefined ? "" : write(value));
+  const wrong = text.trim() !== "" && jsonIn(text) === undefined;
+  useEffect(() => { if (write(jsonIn(text)) !== write(value)) setText(value === undefined ? "" : write(value)); }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <textarea id={id} aria-label={label} aria-invalid={wrong} rows={3} spellCheck={false} className={cn(field, "font-mono text-xs", wrong && "border-ember")} placeholder="JSON, or nothing" value={text}
-      onChange={(e) => {
-        setText(e.target.value);
-        if (!e.target.value.trim()) { setWrong(false); return onChange(undefined); }
-        try { onChange(JSON.parse(e.target.value) as Json); setWrong(false); } catch { setWrong(true); }
-      }} />
+      onChange={(e) => { setText(e.target.value); onChange(jsonIn(e.target.value)); }} />
   );
 }

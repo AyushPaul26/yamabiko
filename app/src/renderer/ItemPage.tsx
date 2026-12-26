@@ -1,6 +1,7 @@
 import { Play, Square } from "lucide-react";
 import { useMemo } from "react";
 import { Group, Panel } from "react-resizable-panels";
+import { read, write } from "../json";
 import type { Dict, Item } from "../types";
 import { Answer } from "./Answer";
 import { Code } from "./Code";
@@ -21,9 +22,9 @@ export function ItemPage({ tab, onFind }: { tab: Extract<Tab, { type: "item" }>;
   const wrong = draft.text === undefined ? problems(schema, schema, draft.value) : [];
   const on = live?.status === "on";
   const say = { tools: "Call", resources: "Read", templates: "Read", prompts: "Get" }[tab.kind];
-  const write = (text: string) => {
+  const change = (text: string) => {
     try {
-      const value: unknown = JSON.parse(text);
+      const value: unknown = read(text);
       if (typeof value === "object" && value !== null && !Array.isArray(value)) return setDraft(tab.id, { value: value as Dict, text: undefined });
     } catch { /* it is not complete yet */ }
     setDraft(tab.id, { text });
@@ -41,7 +42,7 @@ export function ItemPage({ tab, onFind }: { tab: Extract<Tab, { type: "item" }>;
             </span>
           </header>
           {draft.mode === "json" || draft.text !== undefined ? (
-            <div className="min-h-0 flex-1"><Code label="Arguments" schema={schema} value={draft.text ?? JSON.stringify(draft.value, null, 2)} onChange={write} /></div>
+            <div className="min-h-0 flex-1"><Code label="Arguments" schema={schema} value={draft.text ?? write(draft.value, 2)} onChange={change} /></div>
           ) : (
             <div className="min-h-0 flex-1 overflow-y-auto p-4">
               <About item={item} tab={tab} />

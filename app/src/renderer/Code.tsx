@@ -11,6 +11,7 @@ import { jsonDefaults } from "monaco-editor/languages/features/json/register";
 import EditorWorker from "monaco-editor/editor/editor.worker?worker";
 import JsonWorker from "monaco-editor/language/json/json.worker?worker";
 import { useEffect, useRef } from "react";
+import { read, write } from "../json";
 import type { Dict } from "../types";
 import { isDark } from "./state";
 
@@ -37,7 +38,7 @@ const teach = () => jsonDefaults.setDiagnosticsOptions({
   schemas: [...schemas].map(([uri, schema]) => ({ uri: `${uri}.schema`, fileMatch: [uri], schema })),
 });
 
-const plain = (text: string) => { try { return JSON.stringify(JSON.parse(text)); } catch { return text; } };
+const plain = (text: string) => { try { return write(read(text)); } catch { return text; } };
 
 /** JSON, to write or only to read. With a schema, it completes the names and marks what does not fit. */
 export function Code({ value, onChange, schema, label }: { value: string; onChange?: (text: string) => void; schema?: Dict; label: string }) {

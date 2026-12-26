@@ -1,5 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
+import { read, write } from "../json";
 
 interface Pending { resolve(value: unknown): void; reject(error: Error): void }
 
@@ -21,7 +22,7 @@ export class Engine {
     const child = this.#start();
     const request = ++this.#next;
     const answer = new Promise((resolve, reject) => this.#pending.set(request, { resolve, reject }));
-    child.stdin?.write(`${JSON.stringify({ id: request, method, params })}\n`);
+    child.stdin?.write(`${write({ id: request, method, params })}\n`);
     return { request, answer };
   }
 
@@ -53,7 +54,7 @@ export class Engine {
     child.stdin?.on("error", () => {});
     if (child.stdout) {
       createInterface({ input: child.stdout }).on("line", (line) => {
-        const said = JSON.parse(line) as { id?: number; result?: unknown; error?: string; event?: string; data?: unknown };
+        const said = read(line) as { id?: number; result?: unknown; error?: string; event?: string; data?: unknown };
         if (said.event) return this.onEvent(said.event, said.data);
         const p = this.#pending.get(said.id ?? 0);
         this.#pending.delete(said.id ?? 0);

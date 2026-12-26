@@ -1,5 +1,6 @@
 import { Copy, Waypoints } from "lucide-react";
 import { useEffect, useState } from "react";
+import { read, write } from "../json";
 import type { Answer as Got, Dict, Entry, Json as Value } from "../types";
 import { bridge } from "./api";
 import { Code } from "./Code";
@@ -24,12 +25,12 @@ export function Answer({ run, entries, onFind }: { run?: Run; entries: Entry[]; 
         <span className="text-xs text-soft">{time(got.ms)}</span>
         <span className="ml-auto flex items-center gap-1">
           <Tabs label="How to see the answer" value={as} onChange={setAs} options={[["read", "Read"], ["json", "JSON"]]} />
-          <IconButton label="Copy the JSON" onClick={() => void bridge.copy(JSON.stringify(got.error ?? got.result, null, 2))}><Copy /></IconButton>
+          <IconButton label="Copy the JSON" onClick={() => void bridge.copy(write(got.error ?? got.result, 2))}><Copy /></IconButton>
           <IconButton label="Show it in the console" onClick={() => onFind(got.n)}><Waypoints /></IconButton>
         </span>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {as === "json" ? <Code label="Answer" value={JSON.stringify(got.error ?? got.result, null, 2)} /> : <Read got={got} failed={failed} />}
+        {as === "json" ? <Code label="Answer" value={write(got.error ?? got.result, 2)} /> : <Read got={got} failed={failed} />}
       </div>
     </section>
   );
@@ -64,7 +65,7 @@ function Read({ got, failed }: { got: Got; failed: boolean }) {
     <div className="flex flex-col gap-3 p-4">
       {got.doubt && <Problem>{`A client may not accept this answer: ${got.doubt}`}</Problem>}
       {messages.map((m, i) => <div key={i}><p className="mb-1 text-xs text-soft">{String(m.role)}</p>{isDict(m.content) && <Block block={m.content} />}</div>)}
-      {!same && blocks.map((b, i) => (failed ? <Problem key={i}>{String(b.text ?? JSON.stringify(b))}</Problem> : <Block key={i} block={b} />))}
+      {!same && blocks.map((b, i) => (failed ? <Problem key={i}>{String(b.text ?? write(b))}</Problem> : <Block key={i} block={b} />))}
       {r.structuredContent !== undefined && <Json value={r.structuredContent} />}
       {messages.length + blocks.length === 0 && r.structuredContent === undefined && <p className="text-soft">It answered with nothing.</p>}
     </div>
@@ -73,10 +74,10 @@ function Read({ got, failed }: { got: Got; failed: boolean }) {
 
 const parse = (text: Value | undefined): Value | undefined => {
   if (typeof text !== "string" || !/^\s*[[{]/.test(text)) return undefined;
-  try { return JSON.parse(text) as Value; } catch { return undefined; }
+  try { return read(text) as Value; } catch { return undefined; }
 };
 const order = (v: Value): Value => (Array.isArray(v) ? v.map(order) : isDict(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, order(x)])) : v);
-const sameJson = (text: Value | undefined, data: Value) => { const p = parse(text); return p !== undefined && JSON.stringify(order(p)) === JSON.stringify(order(data)); };
+const sameJson = (text: Value | undefined, data: Value) => { const p = parse(text); return p !== undefined && write(order(p)) === write(order(data)); };
 
 function Block({ block }: { block: Dict }) {
   const inside = isDict(block.resource) ? block.resource : block;

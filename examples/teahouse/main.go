@@ -136,6 +136,7 @@ func tools(s *mcp.Server) {
 				}},
 				"to_go": {Type: "boolean", Description: "In paper cups", Default: json.RawMessage("false")},
 				"note":  {Type: "string", Description: "Something that the kitchen should know"},
+				"card":  {Type: "integer", Description: "The number of your card. They are long"},
 			},
 		},
 	}, func(_ context.Context, _ *mcp.CallToolRequest, in struct {
@@ -145,6 +146,7 @@ func tools(s *mcp.Server) {
 		} `json:"items"`
 		ToGo bool   `json:"to_go"`
 		Note string `json:"note"`
+		Card int64  `json:"card"`
 	},
 	) (*mcp.CallToolResult, any, error) {
 		total := 0.0
@@ -155,7 +157,11 @@ func tools(s *mcp.Server) {
 			}
 			total += t.Price * float64(item.Cups)
 		}
-		return text("Order %d is in the kitchen. It costs $%.2f.", orders.Add(1), total), nil, nil
+		order := text("Order %d is in the kitchen. It costs $%.2f.", orders.Add(1), total)
+		if in.Card != 0 {
+			order.StructuredContent = map[string]int64{"card": in.Card}
+		}
+		return order, nil, nil
 	})
 
 	mcp.AddTool(s, &mcp.Tool{

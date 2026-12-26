@@ -56,6 +56,25 @@ test("a list of objects is a form, and what does not fit can still be sent", asy
   await expect(page.getByRole("region", { name: "Answer" })).toContainText("It costs $18.00");
 });
 
+test("a long number stays the same, from the form to the wire and back", async ({ start, step }) => {
+  const page = await start(teahouse);
+  await connect(page);
+  await pick(page, "place_order");
+  await step("The number of a card, with 19 digits");
+  await page.getByLabel("items[0].tea").fill("Hojicha");
+  await page.getByRole("textbox", { name: "card" }).fill("1234567890123456789");
+  await page.getByRole("button", { name: /^Call/ }).click();
+  const answer = page.getByRole("region", { name: "Answer" });
+  await expect(answer).toContainText('"card": 1234567890123456789');
+  await step("And as JSON");
+  await page.getByRole("tab", { name: "JSON" }).first().click();
+  await expect(page.locator('[data-code="Arguments"]')).toContainText("1234567890123456789");
+  await page.getByRole("button", { name: /^Call/ }).click();
+  await expect(answer).toContainText('"card": 1234567890123456789');
+  await page.getByRole("region", { name: "Console" }).getByRole("button", { name: /tools\/call.*place_order/ }).last().click();
+  await expect(page.getByRole("region", { name: "Console" })).toContainText('"card": 1234567890123456789');
+});
+
 test("a server asks in the middle of a call, and a call can be stopped", async ({ start, step }) => {
   const page = await start(teahouse);
   await connect(page);
@@ -169,6 +188,16 @@ test("sees another program talk to a server, and makes a test of it", async ({ h
   await page.getByRole("region", { name: "Tapes" }).getByRole("button", { name: /^changed/ }).click({ timeout: 15_000 });
   await page.getByRole("button", { name: "Check", exact: true }).click();
   await expect(page.getByRole("region", { name: "Check" })).toContainText("structuredContent.teas[1].price");
+  await step("A tape is only deleted after a question");
+  const changed = page.getByRole("region", { name: "Tapes" }).getByRole("listitem").filter({ hasText: "changed" });
+  await changed.hover();
+  await changed.getByRole("button", { name: "Delete the tape changed" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Keep it" }).click();
+  await expect(changed).toHaveCount(1);
+  await changed.hover();
+  await changed.getByRole("button", { name: "Delete the tape changed" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(changed).toHaveCount(0);
 });
 
 test("listens to another client of a server over HTTP, while they talk", async ({ start, step, web }) => {

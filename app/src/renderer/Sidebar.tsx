@@ -1,7 +1,7 @@
 import { FileAudio, FolderOpen, MoreHorizontal, Pencil, Plus, Trash2, X } from "lucide-react";
 import type { Project } from "../types";
 import { bridge } from "./api";
-import { activeTab, closeProject, connect, deleteTape, disconnect, keyOf, type Live, newProject, openProject, openServer, openTape, placeOf, useApp } from "./state";
+import { activeTab, closeProject, connect, disconnect, keyOf, type Live, newProject, openProject, openServer, openTape, placeOf, useApp } from "./state";
 import { cn, IconButton, Mark, Menu, MenuItem, MenuLine, MenuTitle } from "./ui";
 
 export function Dot({ live }: { live?: Live }) {
@@ -45,7 +45,7 @@ export function Sidebar() {
                     <FileAudio className="size-3.5 shrink-0 text-soft" /><span className="truncate">{k.name}</span>
                     <time className="ml-auto shrink-0 text-xs text-soft">{now ? "now" : when(k.at)}</time>
                   </button>
-                  <IconButton label={`Delete the tape ${k.name}`} className="hidden size-5 group-hover:inline-flex" onClick={() => void deleteTape(k.path)}><Trash2 /></IconButton>
+                  <IconButton label={`Delete the tape ${k.name}`} className="hidden size-5 group-hover:inline-flex" onClick={() => useApp.setState({ dialog: { type: "deleteTape", path: k.path, name: k.name } })}><Trash2 /></IconButton>
                 </li>
               );
             })}

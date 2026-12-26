@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowRight, Info, Terminal } from "lucide-react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { write } from "../json";
 import type { Entry, Json as Value } from "../types";
 import { isDict } from "./schema";
 import { Json } from "./Json";
@@ -43,7 +44,7 @@ export function Wire({ entries, find, tools }: { entries: Entry[]; find?: number
     const by = new Map(entries.map((e) => [e.n, e]));
     const all = entries.map((e) => describe(e, e.answers ? by.get(e.answers) : undefined));
     const w = words.toLowerCase();
-    return w ? all.filter((l) => `${l.title} ${l.about} ${l.entry.text ?? ""} ${JSON.stringify(l.entry.msg ?? "")}`.toLowerCase().includes(w)) : all;
+    return w ? all.filter((l) => `${l.title} ${l.about} ${l.entry.text ?? ""} ${write(l.entry.msg ?? "")}`.toLowerCase().includes(w)) : all;
   }, [entries, words]);
   const shown = lines.slice(-MOST);
 

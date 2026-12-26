@@ -19,10 +19,18 @@ protocol.registerSchemesAsPrivileged([{ scheme: "yamabiko", privileges: { standa
 if (!app.requestSingleInstanceLock()) app.quit();
 
 let window: BrowserWindow | null = null;
-app.on("second-instance", () => { window?.restore(); window?.focus(); });
 const send = <E extends keyof Events>(event: E, data: Events[E]) => {
   if (window && !window.isDestroyed()) window.webContents.send(event, data);
 };
+
+/** A project that somebody wrote after the name of the app. */
+const projectIn = (args: string[], from: string) => { const found = args.slice(1).find((a) => a.endsWith(".json")); return found ? resolve(from, found) : ""; };
+app.on("second-instance", (_, args, from) => {
+  window?.restore();
+  window?.focus();
+  const project = projectIn(args, from);
+  if (project) send("command", `open:${project}`);
+});
 
 /** An app opened from the Finder does not get the PATH of the person, and would not find npx or uvx. */
 function shellPath(): Promise<string> {
@@ -99,11 +107,10 @@ async function start() {
   app.on("window-all-closed", () => app.quit());
   menu((command) => send("command", command), link);
 
-  const asked = process.argv.slice(1).find((a) => a.endsWith(".json"));
   window = new BrowserWindow({
     width: 1440, height: 900, minWidth: 940, minHeight: 600, show: false, backgroundColor: "#0c0c0e",
-    titleBarStyle: "hiddenInset", trafficLightPosition: { x: 16, y: 15 },
-    webPreferences: { preload: join(__dirname, "preload.cjs"), sandbox: true, contextIsolation: true, nodeIntegration: false, additionalArguments: [`--yamabiko-version=${app.getVersion()}`, `--yamabiko-open=${asked ? resolve(asked) : ""}`] },
+    ...(process.platform === "darwin" ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 16, y: 15 } } : {}),
+    webPreferences: { preload: join(__dirname, "preload.cjs"), sandbox: true, contextIsolation: true, nodeIntegration: false, additionalArguments: [`--yamabiko-version=${app.getVersion()}`, `--yamabiko-open=${projectIn(process.argv, process.cwd())}`] },
   });
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event) => event.preventDefault());

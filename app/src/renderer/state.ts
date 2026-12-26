@@ -1,5 +1,6 @@
 // All the state of the page, and everything that changes it.
 import { create } from "zustand";
+import { read } from "../json";
 import type { Answer, Dict, Entry, Hello, Info, Item, Kept, Kind, Listened, Project, Question, Reply, Result, Server } from "../types";
 import { ask, bridge, say } from "./api";
 import { start } from "./schema";
@@ -34,6 +35,7 @@ export type Dialog =
   | { type: "variables"; place: Place; missing: string[]; then?: () => unknown }
   | { type: "listen"; place: Place; heard: Listened }
   | { type: "remove"; place: Place }
+  | { type: "deleteTape"; path: string; name: string }
   | null;
 
 interface State {
@@ -243,7 +245,7 @@ export async function send(id = get().tab ?? "") {
   if (live?.status !== "on") return note(`${tab.place.name} is not connected`, true);
   let value = draft.value;
   if (draft.text !== undefined) {
-    try { value = JSON.parse(draft.text) as Dict; } catch { return note("This is not JSON yet", true); }
+    try { value = read(draft.text) as Dict; } catch { return note("This is not JSON yet", true); }
   }
   const [method, params]: [string, Dict] = {
     tools: ["tools/call", { name: tab.name, arguments: value }] as [string, Dict],
@@ -327,6 +329,7 @@ export async function saveTape(place: Place, choose = false) {
 }
 
 export async function deleteTape(path: string) {
+  set({ dialog: null });
   closeTab(`tape\n${path}`);
   await ask("deleteTape", { path }).catch(orNote);
   await lookForTapes();
@@ -358,6 +361,7 @@ export const isDark = () => (theme() === "system" ? matchMedia("(prefers-color-s
 function command(name: string) {
   const s = get();
   const place = placeOf(activeTab(s));
+  if (name.startsWith("open:")) return void openProject(name.slice(5));
   if (name.startsWith("theme:")) return setTheme(name.slice(6) as Theme);
   const path = place?.path ?? s.projects.find((p) => !p.borrowed)?.path;
   const live = place && s.lives[keyOf(place)];

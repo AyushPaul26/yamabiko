@@ -5,7 +5,7 @@ import { bridge, say } from "./api";
 import { join, pasted, split } from "./command";
 import { Form } from "./Form";
 import { problems, start } from "./schema";
-import { connect, keyOf, note, type Place, removeServer, reply, saveServer, stopListening, useApp } from "./state";
+import { connect, deleteTape, keyOf, note, type Place, removeServer, reply, saveServer, stopListening, useApp } from "./state";
 import { Button, cn, field, IconButton, Modal, Problem, Tabs } from "./ui";
 
 export function Dialogs() {
@@ -20,6 +20,11 @@ export function Dialogs() {
     case "remove": return (
       <Modal title={`Remove ${dialog.place.name}?`} about="It goes out of the file. The server itself stays where it is." onClose={close}>
         <footer className="flex justify-end gap-2 p-5"><Button onClick={close}>Keep it</Button><Button look="danger" onClick={() => void removeServer(dialog.place)}>Remove</Button></footer>
+      </Modal>
+    );
+    case "deleteTape": return (
+      <Modal title={`Delete the tape ${dialog.name}?`} about="The file goes away, and what it has cannot come back." onClose={close}>
+        <footer className="flex justify-end gap-2 p-5"><Button onClick={close}>Keep it</Button><Button look="danger" onClick={() => void deleteTape(dialog.path)}>Delete</Button></footer>
       </Modal>
     );
     default: return null;

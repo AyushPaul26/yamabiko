@@ -95,7 +95,7 @@ export function problems(root: Dict, raw: Json | undefined, value: Json | undefi
   const options = choices(schema);
   if (options) return options.some((o) => o.value === value) ? [] : [`${name} is not one of the choices`];
   const found: string[] = [];
-  const limit = (n: number, low: Json | undefined, high: Json | undefined, what: string) => {
+  const limit = (n: number | bigint, low: Json | undefined, high: Json | undefined, what: string) => {
     if (typeof low === "number" && n < low) found.push(`${name} has to be at least ${low}${what}`);
     if (typeof high === "number" && n > high) found.push(`${name} has to be at most ${high}${what}`);
   };
@@ -115,6 +115,7 @@ export function problems(root: Dict, raw: Json | undefined, value: Json | undefi
       limit(value.length, schema.minLength, schema.maxLength, " characters");
       break;
     case "integer": case "number":
+      if (typeof value === "bigint") { limit(value, schema.minimum, schema.maximum, ""); break; }
       if (typeof value !== "number") return [`${name} has to be a number`];
       if (shapeOf(schema) === "integer" && !Number.isInteger(value)) found.push(`${name} has to be a whole number`);
       limit(value, schema.minimum, schema.maximum, "");
