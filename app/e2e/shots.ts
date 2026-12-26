@@ -1,6 +1,6 @@
 // Draws the pictures of the README, from the teahouse. npm run shots
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect } from "@playwright/test";
 import { bin, connect, pick, teahouse, test } from "./desk";
@@ -38,12 +38,19 @@ for (const theme of ["dark", "light"] as const) {
     await save("ask");
     await page.getByRole("dialog").getByRole("button", { name: "Answer" }).click();
 
+    // Another client has a conversation, and Yamabiko is in the middle.
     const env = { ...process.env, YAMABIKO_HOME: join(home, ".yamabiko") };
-    spawnSync(bin("yamabiko"), ["call", "search_menu", '{"kind":"roasted"}', "--", bin("yamabiko"), "listen", "--name", "claude", "--", bin("teahouse")], { env });
+    const asks: [string, object][] = [
+      ["tools/list", {}], ["tools/call", { name: "search_menu", arguments: { kind: "roasted" } }], ["tools/call", { name: "smash_cups", arguments: {} }],
+      ["resources/read", { uri: "teahouse://rules" }], ["tools/call", { name: "place_order", arguments: { items: [{ tea: "Hojicha", cups: 2 }] } }],
+    ];
+    writeFileSync(join(home, "asks.jsonl"), [{ yamabiko: 1, name: "asks" }, ...asks.flatMap(([method, params], i) => [{ from: "client", msg: { id: i + 1, method, params } }, { from: "server", msg: { id: i + 1, result: {} } }])].map((l) => JSON.stringify(l)).join("\n"));
+    spawnSync(bin("yamabiko"), ["check", join(home, "asks.jsonl"), "--", bin("yamabiko"), "listen", "--", bin("teahouse")], { env });
     await page.bringToFront();
-    await page.getByRole("region", { name: "Tapes" }).getByRole("button", { name: /^claude/ }).click({ timeout: 15_000 });
+    await page.getByRole("region", { name: "Tapes" }).getByRole("button", { name: /^teahouse/ }).click({ timeout: 15_000 });
     await page.getByRole("button", { name: "Check", exact: true }).click();
-    await expect(page.getByRole("status")).toContainText("1 the same");
+    await expect(page.getByRole("status")).toContainText("4 the same, 1 different");
+    await page.getByRole("button", { name: /tools\/call.*search_menu/ }).first().click();
     await save("tape");
   });
 }
